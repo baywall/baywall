@@ -54,13 +54,15 @@ const useOnKeyDownCapture = (
 	onKeyDownCapture: BlockNumberProps['onKeyDownCapture']
 ): BlockNumberProps['onKeyDownCapture'] => {
 	return (e) => {
+		// 変換中(isComposing)のキーは許可側で扱う(変換確定のEnter等を親へ伝播させないためstopPropagationを維持)
 		if (
+			e.nativeEvent.isComposing ||
 			/^[0-9\.]$/.test(e.key) ||
 			/^F([1-9]|1[0-2])$/.test(e.key) ||
 			'-' === e.key ||
 			['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key) ||
 			['Backspace', 'Delete', 'Home', 'End', 'Tab', 'Enter', 'Escape'].includes(e.key) ||
-			(e.ctrlKey && ['a', 'c', 'v', 'x', 'z', 'y'].includes(e.key.toLowerCase()))
+			((e.ctrlKey || e.metaKey) && ['a', 'c', 'v', 'x', 'z', 'y'].includes(e.key.toLowerCase()))
 		) {
 			onKeyDownCapture?.(e);
 			e.stopPropagation(); // 親要素以降へのイベント伝播をキャンセル

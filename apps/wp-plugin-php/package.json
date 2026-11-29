@@ -15,7 +15,7 @@
     "*.php",
     "LICENSE",
     "licenses/**",
-    "readme.*"
+    "readme.txt"
   ],
   "scripts": {
     "build": "run-s build:*",

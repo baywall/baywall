@@ -5,9 +5,6 @@
   "scripts": {
     "prebuild": "graphql-codegen",
     "build": "run-s build:*",
-    "// この`i18n`コマンドは間接的に`wp-env run cli wp 18n`コマンドを呼び出します。": "",
-    "// そのため、`wp-env start`で起動されるcli実行用のコンテナが立ち上がっていない場合、失敗します。": "",
-    "// `prepare`で`i18n`コマンドを実行すると高確率で失敗するので注意してください。": "",
     "build:i18n": "run-s i18n",
     "build:js": "wp-scripts build",
     "check": "run-p check:*",

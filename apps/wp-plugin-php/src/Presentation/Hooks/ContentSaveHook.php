@@ -54,7 +54,10 @@ class ContentSaveHook {
 	 * @return array<string, mixed>
 	 */
 	public function wpInsertPostDataFilter( array $data, array $postarr ): array {
-		$is_revision_restoring = $postarr['post_type'] === 'post' && ( $_GET['action'] ?? null ) === 'restore' && is_numeric( $_GET['revision'] ?? null );
+		$action       = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
+		$revision_arg = isset( $_GET['revision'] ) ? sanitize_text_field( wp_unslash( $_GET['revision'] ) ) : '';
+
+		$is_revision_restoring = $postarr['post_type'] === 'post' && 'restore' === $action && is_numeric( $revision_arg );
 
 		$post_content = Content::from( wp_unslash( $data['post_content'] ?? '' ) );   // 加工前の投稿内容
 		$blocks       = $this->gutenberg_service->parseBlocks( $post_content );
@@ -68,7 +71,7 @@ class ContentSaveHook {
 				// リビジョンからの復元の場合は有料部分と販売設定をフィールドに保持
 				// ※ リビジョンから復元した際にさらにリビジョンが追加されるが、その投稿IDは`save_post`フィルタ内でしか取得できないため
 				// ここで直接上書きすることはできない。
-				$revision_post         = $this->post_repository->get( PostId::from( (int) $_GET['revision'] ) );
+				$revision_post         = $this->post_repository->get( PostId::from( absint( $revision_arg ) ) );
 				$revision_paid_content = $revision_post->paidContent();
 				if ( null === $revision_paid_content ) {
 					// 復元元リビジョンに有料部分が無いのは想定外のデータ状態

@@ -1,9 +1,11 @@
 {
+  "api_error_message": "An error occurred while loading data. Please try again later.",
   "dashboard_label": "Dashboard",
-  "enter_the_valid_price_message": "Please enter a valid price.",
-  "invalid_price_entered_message": "An invalid price has been entered.",
+  "invalid_price_entered_message": "An invalid price has been entered. Please enter a valid price.",
   "network_category_label": "Network Category",
+  "not_sellable_category_message": "You cannot sell in this category. Please select another category.",
   "price_label": "Price",
+  "price_symbol_label": "Currency Symbol",
   "select_network_category_and_price_message": "Please specify the network category and price for sale.",
   "settings_incomplete_message": "The settings have not been completed yet.",
   "too_many_decimal_places_message": "Too many decimal places."

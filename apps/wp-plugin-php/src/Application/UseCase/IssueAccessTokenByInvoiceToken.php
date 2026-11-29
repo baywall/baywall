@@ -10,6 +10,7 @@ use Baywall\Core\Application\Port\Clock;
 use Baywall\Core\Application\Service\ConfirmationsService;
 use Baywall\Core\Application\Port\InvoiceTokenCookieProvider;
 use Baywall\Core\Application\Service\TokenCookieService;
+use Baywall\Core\Domain\Exception\AuthenticationFailedException;
 use Baywall\Core\Domain\Exception\PaymentNotCompletedException;
 use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Service\InvoiceService;
@@ -20,9 +21,9 @@ use Baywall\Core\Application\Port\CookieWriter;
 /**
  * 請求書トークンとアクセストークン(+リフレッシュトークン)の引き換えを行うクラス
  *
- * ここでは、トランザクションがブロックに存在するかどうかで請求書トークンの持ち主の確定を行っています。
- * サーバーが指定した待機ブロック数については考慮していないことに注意してください。
- * ※ サーバー指定の待機ブロック数は有料記事取得時に判定します
+ * オンチェーンの解除記録の有無と待機ブロックの判定(`ConfirmationsSpecification`)で請求書トークンの持ち主の確定を行います。
+ * 待機ブロック未達は未確認(402)として扱われます。
+ * また、オンチェーンの解除時請求書IDが引き換え中の請求書と一致しない場合は認証失敗(401)として拒否します。
  */
 class IssueAccessTokenByInvoiceToken {
 	public function __construct(
@@ -45,11 +46,11 @@ class IssueAccessTokenByInvoiceToken {
 		// 請求書トークンの文字列から発行した請求書を取得
 		$invoice = $this->invoice_service->getByInvoiceTokenString( $invoice_token_string );
 
-		// 支払いの確認が取れたかどうかを取得
-		$is_confirmed = $this->confirmations_service->isConfirmed( $invoice->chainId(), $invoice->postId(), $invoice->buyerAddress() );
+		// 支払いの確認が取れた場合の解除時請求書IDを取得
+		$confirmed_invoice_id = $this->confirmations_service->confirmedInvoiceId( $invoice->chainId(), $invoice->postId(), $invoice->buyerAddress() );
 
-		if ( $is_confirmed === false ) {
-			// （まだ）支払いが確認できない場合は請求書トークンのローテーションを行い、例外をスロー
+		if ( $confirmed_invoice_id === null ) {
+			// (まだ)支払いが確認できない場合は請求書トークンのローテーションを行い、例外をスロー
 			// ※この後ブロックに取り込まれる可能性もあるのでCookieの無効化は行わない
 
 			// 請求書トークンのローテーション(DB更新+Cookie書き込み)
@@ -58,34 +59,40 @@ class IssueAccessTokenByInvoiceToken {
 			$this->cookie_writer->set( $new_invoice_token_cookie );
 
 			throw new PaymentNotCompletedException( "[694039A0] Payment not found for invoice: {$invoice}" );
-		} else {
-			// 支払いが確認できた場合は販売履歴を更新し、リフレッシュトークンとアクセストークンを発行
-
-			// 販売履歴を更新
-			try {
-				$chain = $this->chain_repository->get( $invoice->chainId() );
-				if ( null === $chain ) {
-					// chain テーブルに存在しないチェーンは販売履歴を更新できないためクロールのみスキップする
-					$this->app_log_service->warn( "[D7A6B355] Chain with ID {$invoice->chainId()} does not exist. Skipping crawl for this chain." );
-				} else {
-					$this->app_contract_crawl_service->crawl( $chain );
-				}
-			} catch ( \Throwable $e ) {
-				$this->app_log_service->error( $e );
-				// 再スローはせずに処理を続行する
-			}
-
-			// 購入者ウォレットアドレスを取得
-			$buyer_address = $invoice->buyerAddress();
-
-			// リフレッシュトークン/アクセストークンを発行し、クッキーに保存
-			$this->token_cookie_service->issueAndSetCookies( $buyer_address );
-
-			// 請求書トークンは無効化してCookieから削除
-			$this->invoice_token_service->revoke( $invoice_token_string, $now );
-			$expired_invoice_token_cookie = $this->invoice_token_cookie_provider->getExpired();
-			$this->cookie_writer->set( $expired_invoice_token_cookie );
 		}
+
+		if ( ! $confirmed_invoice_id->equals( $invoice->id() ) ) {
+			// オンチェーンの invoiceId は (signer, postId, buyer) ごとに不変のため、この不一致が解消されることはない。
+			// 他人の請求書トークンで引き換えようとする無支払いの攻撃を拒否し、状態を一切変更しない。
+			throw new AuthenticationFailedException( "[179B2865] Invoice ID mismatch. on-chain: {$confirmed_invoice_id}, issued: {$invoice}" );
+		}
+
+		// 支払いが確認できた場合は販売履歴を更新し、リフレッシュトークンとアクセストークンを発行
+
+		// 販売履歴を更新
+		try {
+			$chain = $this->chain_repository->get( $invoice->chainId() );
+			if ( null === $chain ) {
+				// chain テーブルに存在しないチェーンは販売履歴を更新できないためクロールのみスキップする
+				$this->app_log_service->warn( "[D7A6B355] Chain with ID {$invoice->chainId()} does not exist. Skipping crawl for this chain." );
+			} else {
+				$this->app_contract_crawl_service->crawl( $chain );
+			}
+		} catch ( \Throwable $e ) {
+			$this->app_log_service->error( $e );
+			// 再スローはせずに処理を続行する
+		}
+
+		// 購入者ウォレットアドレスを取得
+		$buyer_address = $invoice->buyerAddress();
+
+		// リフレッシュトークン/アクセストークンを発行し、クッキーに保存
+		$this->token_cookie_service->issueAndSetCookies( $buyer_address );
+
+		// 請求書トークンは無効化してCookieから削除
+		$this->invoice_token_service->revoke( $invoice_token_string, $now );
+		$expired_invoice_token_cookie = $this->invoice_token_cookie_provider->getExpired();
+		$this->cookie_writer->set( $expired_invoice_token_cookie );
 
 		// 非ログイン（ゲスト）のため user_id では区別できないので、実行者の wallet アドレスを message に入れる
 		// 請求書トークンの値は記録しない

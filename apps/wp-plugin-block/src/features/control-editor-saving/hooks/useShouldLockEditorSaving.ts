@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useBlockEditProps } from '../../../shared/lib/block-editor/block-edit-props/useBlockEditProps';
 import { useIsDecimalsError } from '../../selling-price-amount';
+import { useIsSelectedNetworkCategoryNotSellable } from '../../selling-network-category';
 
 /**
  * 保存処理をロックする必要があるかどうかを返します。
@@ -13,5 +14,8 @@ export const useShouldLockEditorSaving = (): boolean => {
 	/** 入力された金額の小数点以下桁数でエラーが発生しているかどうかを取得 */
 	const isDecimalsError = useIsDecimalsError();
 
-	return attributesLock || isDecimalsError;
+	/** 選択中のネットワークカテゴリが販売可能な一覧に無いかどうかを取得 */
+	const isNotSellableCategory = useIsSelectedNetworkCategoryNotSellable();
+
+	return attributesLock || isDecimalsError || isNotSellableCategory;
 };

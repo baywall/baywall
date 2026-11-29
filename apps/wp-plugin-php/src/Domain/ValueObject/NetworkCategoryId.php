@@ -14,7 +14,7 @@ final readonly class NetworkCategoryId implements ValueObject {
 	public const MAINNET = 1;
 	/** テストネット(Ethereum Sepolia等) */
 	public const TESTNET = 2;
-	/** プライベートネット(Ganache、Hardhat等) */
+	/** プライベートネット(Hardhat等) */
 	public const PRIVATENET = 3;
 
 	private const VALID_VALUES = array( self::MAINNET, self::TESTNET, self::PRIVATENET );

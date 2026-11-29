@@ -31,7 +31,6 @@ const useSaveAttributes = (blockEditorProps: BlockEditProps<WidgetAttributes>) =
 			(selectedNetworkCategoryId === null ? null : selectedNetworkCategoryId.value)
 		) {
 			setAttributes({
-				...attributes,
 				sellingNetworkCategoryId: selectedNetworkCategoryId === null ? null : selectedNetworkCategoryId.value,
 			});
 		}
@@ -46,7 +45,6 @@ const useSaveAttributes = (blockEditorProps: BlockEditProps<WidgetAttributes>) =
 		// Attributesの値とContextの値が異なる場合のみ更新する
 		if (attributes.sellingAmount !== (sellingPriceAmount === null ? null : sellingPriceAmount.value)) {
 			setAttributes({
-				...attributes,
 				sellingAmount: sellingPriceAmount === null ? null : sellingPriceAmount.value,
 			});
 		}
@@ -61,7 +59,6 @@ const useSaveAttributes = (blockEditorProps: BlockEditProps<WidgetAttributes>) =
 		// Attributesの値とContextの値が異なる場合のみ更新する
 		if (attributes.sellingSymbol !== (sellingPriceSymbol === null ? null : sellingPriceSymbol.value)) {
 			setAttributes({
-				...attributes,
 				sellingSymbol: sellingPriceSymbol === null ? null : sellingPriceSymbol.value,
 			});
 		}

@@ -22,15 +22,20 @@ import { useQueryErrorLog } from './useQueryErrorLog';
 import { useControlEditorSaving } from '../features/control-editor-saving';
 import {
 	ApiErrorNotification,
+	NotSellableCategoryNotification,
 	SettingsErrorNotification,
 	useApiErrorNotificationProps,
+	useNotSellableCategoryNotificationProps,
 	useSettingsErrorNotificationProps,
 } from '../features/notification';
 import { getBlockIcon } from '../shared/lib/icon';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export const GutenbergPostEdit = () => {
 	const { t } = useTranslation();
+	// 価格入力の aria-labelledby 参照先の id(実行時生成で複数描画時の衝突を避ける)
+	const priceLabelId = useId();
 	useSyncWidgetAttributes(); // Attributesと画面の状態を同期
 	useControlEditorSaving(); // 投稿の保存制御
 	useAutoSelectSellingNetworkCategory(); // 販売ネットワークカテゴリの自動選択
@@ -51,6 +56,7 @@ export const GutenbergPostEdit = () => {
 			<div style={{ width: '100%' }}>
 				<ApiErrorNotification {...useApiErrorNotificationProps()} />
 				<SettingsErrorNotification {...useSettingsErrorNotificationProps()} />
+				<NotSellableCategoryNotification {...useNotSellableCategoryNotificationProps()} />
 			</div>
 
 			{/* 設定項目 ※管理画面のcss(.from-table)を流用 */}
@@ -61,21 +67,32 @@ export const GutenbergPostEdit = () => {
 						<th scope="row">{t('network_category_label')}:</th>
 						<td>
 							<div style={{ display: 'flex', alignItems: 'center', gap: '0.75em' }}>
-								<SellingNetworkCategorySelect {...useSellingNetworkCategorySelectProps()} />
+								<SellingNetworkCategorySelect
+									{...useSellingNetworkCategorySelectProps()}
+									label={t('network_category_label')}
+									hideLabelFromVision
+								/>
 							</div>
 						</td>
 					</tr>
 
 					{/* 販売価格設定 */}
 					<tr>
-						<th scope="row">{t('price_label')}:</th>
+						<th scope="row" id={priceLabelId}>
+							{t('price_label')}:
+						</th>
 						<td>
 							<div style={{ display: 'flex', alignItems: 'center', gap: '0.75em' }}>
 								<SellingPriceAmount
 									{...useSellingPriceAmountProps()}
+									aria-labelledby={priceLabelId}
 									style={{ width: '135px', borderRadius: '3px' }}
 								/>
-								<SellingPriceSymbolSelect {...useSellingPriceSymbolSelectProps()} />
+								<SellingPriceSymbolSelect
+									{...useSellingPriceSymbolSelectProps()}
+									label={t('price_symbol_label')}
+									hideLabelFromVision
+								/>
 							</div>
 						</td>
 					</tr>

@@ -1,9 +1,11 @@
 {
+  "api_error_message": "データの取得中にエラーが発生しました。時間をおいて再度お試しください。",
   "dashboard_label": "ダッシュボード",
-  "enter_the_valid_price_message": "正しい価格を入力してください。",
-  "invalid_price_entered_message": "無効な価格が入力されました。",
+  "invalid_price_entered_message": "無効な価格が入力されました。正しい価格を入力してください。",
   "network_category_label": "ネットワークカテゴリ",
+  "not_sellable_category_message": "このカテゴリでは販売できません。別のカテゴリを選択してください。",
   "price_label": "価格",
+  "price_symbol_label": "通貨シンボル",
   "select_network_category_and_price_message": "販売するネットワークカテゴリ及び価格を指定してください。",
   "settings_incomplete_message": "設定がまだ完了していません。",
   "too_many_decimal_places_message": "小数点以下の桁数が多すぎます。"
