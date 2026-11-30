@@ -122,7 +122,8 @@ class PluginUpdateCheckHook implements Hook {
 				$channel,
 				$plugin_info_provider->version(),
 				$wordpress_property_provider->wpVersion(),
-				PHP_VERSION
+				PHP_VERSION,
+				get_loaded_extensions()
 			);
 
 			return is_array( $response ) ? $response : false;

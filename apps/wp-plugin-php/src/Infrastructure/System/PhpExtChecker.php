@@ -8,6 +8,9 @@ class PhpExtChecker {
 	/**
 	 * ランタイムに必須のPHP拡張。
 	 *
+	 * この一覧は `packages/static-assets/src/constant/Config.ts` の app-manifest `requiresPhpExtensions` と同一。
+	 * 一覧を変更する際は両方を更新する（検知テスト: `Config.happy.test.ts` / `PhpExtCheckerHappyTest`）。
+	 *
 	 * - `bcmath`:`Amount`/`Hex`で直接使用
 	 * - `mbstring`:`Strings`で直接使用
 	 *

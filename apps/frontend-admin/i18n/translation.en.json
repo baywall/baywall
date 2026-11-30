@@ -38,6 +38,7 @@
   "chains.not_connectable": "Not connectable",
   "chains.rpc_url_helper_message": "Specifies the RPC URL for communicating with a blockchain node.",
   "chains.rpc_url_notice_message": "Please use a trusted RPC URL.",
+  "chains.rpc_url_scheme_not_allowed_message": "HTTP RPC URLs can only be used for localhost, 127.0.0.1, or .test hosts. Use an https:// RPC URL.",
   "common.add_button": "Add",
   "common.address": "Address",
   "common.apply_button": "Apply",

@@ -50,10 +50,21 @@ readonly class AppManifestData {
 					throw new \RuntimeException( "[2FC2747D] app-manifest.json channel field '{$field_name}' must be a non-empty string." );
 				}
 			}
+			// PHP拡張要件は非空文字列のリスト（空配列は追加要件なし）。欠落・型不正の例外は呼び出し側のフェイル扱い（更新非提示・チェックサム検証失敗）へ流す
+			$requires_php_extensions = $channel['requiresPhpExtensions'] ?? null;
+			if ( ! is_array( $requires_php_extensions ) || ! array_is_list( $requires_php_extensions ) ) {
+				throw new \RuntimeException( "[033F7C34] app-manifest.json channel field 'requiresPhpExtensions' is missing or not an array of non-empty strings." );
+			}
+			foreach ( $requires_php_extensions as $extension ) {
+				if ( ! is_string( $extension ) || '' === $extension ) {
+					throw new \RuntimeException( "[033F7C34] app-manifest.json channel field 'requiresPhpExtensions' is missing or not an array of non-empty strings." );
+				}
+			}
 			$channels[ $channel_name ] = new PluginUpdateChannel(
 				$channel['version'],
 				$channel['requiresWordPress'],
 				$channel['requiresPhp'],
+				$requires_php_extensions,
 				$channel['url'],
 				$channel['sha256Url']
 			);

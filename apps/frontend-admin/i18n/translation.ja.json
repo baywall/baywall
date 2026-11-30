@@ -38,6 +38,7 @@
   "chains.not_connectable": "接続不可",
   "chains.rpc_url_helper_message": "ブロックチェーンノードと通信するための RPC URL を指定します。",
   "chains.rpc_url_notice_message": "RPC URLは信頼できるものを指定してください。",
+  "chains.rpc_url_scheme_not_allowed_message": "http:// の RPC URL は localhost・127.0.0.1・.test のホストでのみ使用できます。https:// の RPC URL を指定してください。",
   "common.add_button": "追加",
   "common.address": "アドレス",
   "common.apply_button": "適用",

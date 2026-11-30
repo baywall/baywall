@@ -13,7 +13,8 @@ use Baywall\Core\Constant\Config;
  * 判定順序:
  * 1. manifestのバージョンがインストール済み以下（更新なし）なら`no_update`用ペイロードを返す
  * 2. manifestのバージョンがインストール済みより新しく、かつ現在のWordPressバージョンが
- *    `requiresWordPress`以上、かつ現在のPHPバージョンが`requiresPhp`以上なら更新ペイロードを返す
+ *    `requiresWordPress`以上、かつ現在のPHPバージョンが`requiresPhp`以上、かつ
+ *    `requiresPhpExtensions`の全拡張がロード済みなら更新ペイロードを返す
  * 3. 更新はあるが要件未達の場合はnull（更新非提示）を返す
  *
  * 戻り値は「更新ペイロード / `no_update`用ペイロード / null」の3状態を取ります。
@@ -26,6 +27,7 @@ class WpPluginUpdateChecker {
 	 * @param string              $installed_version   インストール済みプラグインバージョン
 	 * @param string              $current_wp_version  現在のWordPressバージョン
 	 * @param string              $current_php_version 現在のPHPバージョン
+	 * @param string[]            $loaded_extensions   ロード済みPHP拡張一覧（get_loaded_extensions() の戻り値）
 	 * @return array<string, string>|null 戻り値は以下の3状態:
 	 *                    - 更新ペイロード配列（更新あり・要件充足）
 	 *                    - `no_update`用ペイロード配列（更新なし）
@@ -35,7 +37,8 @@ class WpPluginUpdateChecker {
 		PluginUpdateChannel $channel,
 		string $installed_version,
 		string $current_wp_version,
-		string $current_php_version
+		string $current_php_version,
+		array $loaded_extensions
 	): ?array {
 		// manifestのバージョンがインストール済み以下の場合は更新なしと判定し、
 		// コアが`no_update`に登録できる有効なペイロードを返す。
@@ -69,6 +72,16 @@ class WpPluginUpdateChecker {
 		// PHPの要件チェック
 		if ( ! Comparator::greaterThanOrEqualTo( $current_php_version, $channel->requiresPhp() ) ) {
 			return null;
+		}
+
+		// PHP拡張の要件チェック。未ロードの拡張を必須とする更新を提示すると、更新後に
+		// PluginMigrationHook::checkSystem() がRuntimeExceptionを投げてプラグインが自動無効化されるため、
+		// 提示前に判定する。要求側・ロード側のケース差異に依存しないよう両側を小文字正規化する
+		$loaded_extensions_lower = array_map( 'strtolower', $loaded_extensions );
+		foreach ( $channel->requiresPhpExtensions() as $required_extension ) {
+			if ( ! in_array( strtolower( $required_extension ), $loaded_extensions_lower, true ) ) {
+				return null;
+			}
 		}
 
 		return array(

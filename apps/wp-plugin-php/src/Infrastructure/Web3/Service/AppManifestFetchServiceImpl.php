@@ -32,7 +32,7 @@ class AppManifestFetchServiceImpl implements AppManifestFetchService {
 			throw new \RuntimeException( '[842E73E7] manifest URL is not set in the ENS text record.' );
 		}
 		// 更新zipは任意コード実行に直結するため、平文取得を防ぐ目的でhttpsスキームのみ受け付ける
-		// （`Url::checkValidUrlFormat`はhttp始まりしか検査しないため使用しない）
+		// （`Url::checkValidUrlFormat`はhttpも許容するため使用しない）
 		$scheme = parse_url( $manifest_url, PHP_URL_SCHEME );
 		if ( ! is_string( $scheme ) || 'https' !== strtolower( $scheme ) ) {
 			throw new \RuntimeException( "[8812B2B0] manifest URL must use the https scheme. - {$manifest_url}" );
