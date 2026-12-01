@@ -20,7 +20,7 @@ readonly class WpRefreshTokenHashString extends SecureStringValueObject {
 	public static function from( RefreshTokenString $refresh_token_string ): self {
 		// 外部入力がそのまま届くため合成前に形式を検証する（`assert` は `zend.assertions=-1` で評価されないため使わない）
 		if ( preg_match( self::TOKEN_VALUE_PATTERN, $refresh_token_string->value() ) !== 1 ) {
-			throw new \InvalidArgumentException( '[D4C2C6E1] Invalid refresh token format: ' . $refresh_token_string->value() );
+			throw new \InvalidArgumentException( '[D4C2C6E1] Invalid refresh token format.' );
 		}
 
 		$parts           = explode( '.', $refresh_token_string->value() );

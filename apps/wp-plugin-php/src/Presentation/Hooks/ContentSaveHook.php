@@ -4,10 +4,10 @@ declare(strict_types=1);
 namespace Baywall\Core\Presentation\Hooks;
 
 use Baywall\Core\Application\UseCase\SavePostContent;
+use Baywall\Core\Domain\Entity\Post;
 use Baywall\Core\Domain\Entity\WidgetAttributes;
 use Baywall\Core\Domain\Repository\PostRepository;
 use Baywall\Core\Domain\ValueObject\Content;
-use Baywall\Core\Domain\ValueObject\PaidContent;
 use Baywall\Core\Domain\ValueObject\PostId;
 use Baywall\Core\Infrastructure\WordPress\Content\BlockNameProvider;
 use Baywall\Core\Infrastructure\WordPress\Content\GutenbergService;
@@ -20,17 +20,15 @@ use Baywall\Core\Infrastructure\WordPress\Content\GutenbergService;
 class ContentSaveHook {
 
 	/**
-	 * 有料部分。保存直前のフィルタで導出され、`save_post`でのDB保存に使われる
+	 * 保存指示。保存直前のフィルタで導出し、保存対象が一致する`save_post`で消費されたら初期化される
 	 */
-	private ?PaidContent $pending_paid_content = null;
+	private ?PendingSave $pending_save = null;
 	/**
-	 * 有料部分の販売設定。`pending_paid_content`と対で導出される
+	 * 消費済みの保存指示。ネストされるリジョン行へ有料部分をコピーする際に投稿IDで参照する
+	 *
+	 * @var array<int, PendingSave>
 	 */
-	private ?WidgetAttributes $pending_widget_attributes = null;
-	/**
-	 * 有料記事が削除されていたかどうかのフラグ。保存前に値がセットされ、保存後に評価される
-	 */
-	private bool $pending_delete_paid_content = false;
+	private array $consumed_saves = array();
 
 	public function __construct(
 		private readonly GutenbergService $gutenberg_service,
@@ -54,10 +52,21 @@ class ContentSaveHook {
 	 * @return array<string, mixed>
 	 */
 	public function wpInsertPostDataFilter( array $data, array $postarr ): array {
+		$post_type = (string) ( $postarr['post_type'] ?? '' );
+
+		// リジョンでない投稿の導出入口では ID 未確定の残存指示を破棄する。
+		// ダミーブロック分岐の no-op は導出を伴わないため、残存指示の寿命はこの入口で決まる。
+		if ( 'revision' !== $post_type && null !== $this->pending_save && null === $this->pending_save->postId() ) {
+			$this->pending_save = null;
+		}
+
 		$action       = isset( $_GET['action'] ) ? sanitize_text_field( wp_unslash( $_GET['action'] ) ) : '';
 		$revision_arg = isset( $_GET['revision'] ) ? sanitize_text_field( wp_unslash( $_GET['revision'] ) ) : '';
 
-		$is_revision_restoring = $postarr['post_type'] === 'post' && 'restore' === $action && is_numeric( $revision_arg );
+		$is_revision_restoring = 'post' === $post_type
+			&& 'restore' === $action
+			&& is_numeric( $revision_arg )
+			&& $this->isValidRestoreSource( absint( $revision_arg ), $postarr );
 
 		$post_content = Content::from( wp_unslash( $data['post_content'] ?? '' ) );   // 加工前の投稿内容
 		$blocks       = $this->gutenberg_service->parseBlocks( $post_content );
@@ -67,56 +76,134 @@ class ContentSaveHook {
 
 		// すでにダミーに置き換えられている時
 		if ( $dummy_paywall_block_index !== -1 ) {
+			// この投稿は導出を伴わない no-op。保存指示は置換せず、ネストされるリジョンの save_post が
+			// 親の保存指示を参照できるよう維持する。
 			if ( $is_revision_restoring ) {
-				// リビジョンからの復元の場合は有料部分と販売設定をフィールドに保持
-				// ※ リビジョンから復元した際にさらにリビジョンが追加されるが、その投稿IDは`save_post`フィルタ内でしか取得できないため
-				// ここで直接上書きすることはできない。
-				$revision_post         = $this->post_repository->get( PostId::from( absint( $revision_arg ) ) );
-				$revision_paid_content = $revision_post->paidContent();
-				if ( null === $revision_paid_content ) {
-					// 復元元リビジョンに有料部分が無いのは想定外のデータ状態
-					throw new \LogicException( "[CB4E2910] Paid content is null for revision ID: {$revision_post->id()}" );
-				}
-
-				// 有料部分は復元元の保存文字列をそのまま保持し、販売設定は復元元のselling系フィールドから直接導出する
-				$this->pending_paid_content      = $revision_paid_content;
-				$this->pending_widget_attributes = WidgetAttributes::from(
-					$revision_post->sellingNetworkCategoryId(),
-					$revision_post->sellingAmount(),
-					$revision_post->sellingSymbol(),
-				);
+				// リビジョンからの復元の時は復元元リビジョンから保存指示を導出する。
+				// 指示を組み立ててから代入し、導出に失敗した時に半端な状態を残さない。
+				$this->pending_save = $this->deriveRestoreSave( $postarr, absint( $revision_arg ) );
 			}
-			// pendingは変更しない（ネストされるリビジョン保存の`save_post`に直前の保存の有料部分を
-			// 引き継ぎ、リビジョンIDの行へ有料部分をコピー保存するため）
 			return $data;
 		}
 
 		if ( $paywall_block_index !== -1 ) {
-			// ペイウォールブロックが存在する場合は有料部分・販売設定を分離してフィールドに保持
-			$split                           = $this->gutenberg_service->splitPaywallBlocks( $blocks, $paywall_block_index );
-			$this->pending_paid_content      = $split->paidContent();
-			$this->pending_widget_attributes = $split->widgetAttributes();
+			// ペイウォールブロックが存在する場合は有料部分・販売設定を分離して保存指示を設定
+			$split              = $this->gutenberg_service->splitPaywallBlocks( $blocks, $paywall_block_index );
+			$this->pending_save = PendingSave::fromPostArr( $postarr, $split->paidContent(), $split->widgetAttributes() );
 
 			// $data['post_content'] を「無料部分＋ダミーブロック」に差し替えて返す
 			$data['post_content'] = $this->gutenberg_service->serializeBlocks( $split->replacementBlocks() )->value();
 			return $data;
-		} else {
-			// ペイウォールブロックが存在しない場合は有料部分のデータを削除するフラグを立てる
-			$this->pending_delete_paid_content = true;
-			return $data;
 		}
+
+		// ペイウォールブロックが存在しない場合は有料部分のデータを削除する保存指示を設定
+		$this->pending_save = PendingSave::fromPostArr( $postarr, null, null );
+		return $data;
+	}
+
+	/**
+	 * 復元元リビジョンから保存指示を導出する。
+	 *
+	 * @param array<string, mixed> $postarr
+	 */
+	private function deriveRestoreSave( array $postarr, int $revision_id ): PendingSave {
+		$revision_post         = $this->post_repository->get( PostId::from( $revision_id ) );
+		$revision_paid_content = $revision_post->paidContent();
+		if ( null === $revision_paid_content ) {
+			// 復元元リビジョンに有料部分が無いのは想定外のデータ状態
+			throw new \LogicException( "[CB4E2910] Paid content is null for revision ID: {$revision_post->id()}" );
+		}
+
+		// 有料部分は復元元の保存文字列をそのまま保持し、販売設定は復元元のselling系フィールドから直接導出する
+		return PendingSave::fromPostArr( $postarr, $revision_paid_content, $this->widgetAttributesOf( $revision_post ) );
+	}
+
+	/**
+	 * 復元元リビジョンが保存対象投稿のリビジョンであり、実行ユーザーが保存対象を編集できることを確認します。
+	 * `$_GET`の`action`/`revision`はリクエストで偽装できるため、復元元と保存対象の対応をここで検証します。
+	 *
+	 * @param array<string, mixed> $postarr
+	 */
+	private function isValidRestoreSource( int $revision_id, array $postarr ): bool {
+		$target_post_id = absint( $postarr['ID'] ?? 0 );
+		if ( 0 === $target_post_id ) {
+			return false;
+		}
+		$revision_post = get_post( $revision_id );
+		if ( null === $revision_post || 'revision' !== $revision_post->post_type ) {
+			return false;
+		}
+		if ( (int) $revision_post->post_parent !== $target_post_id ) {
+			return false;
+		}
+		return current_user_can( 'edit_post', $revision_post->post_parent );
 	}
 
 	/**
 	 * 投稿の保存後のフック。
+	 *
+	 * 保存指示は保存対象が一致する`save_post`でのみ消費し、消費後は例外時も含めて初期化する。
 	 */
-	public function savePostAction( int $post_id_value, \WP_Post $_ ): void {
-		if ( $this->pending_paid_content !== null ) {
-			// 有料部分が保持されていた場合は有料部分を更新する
-			$this->save_post_content->handle( $post_id_value, $this->pending_paid_content, $this->pending_widget_attributes );
-		} elseif ( $this->pending_delete_paid_content ) {
-			// 有料部分のデータを削除する場合
-			$this->save_post_content->handle( $post_id_value, null, null );
+	public function savePostAction( int $post_id_value, \WP_Post $post ): void {
+		$pending_save = $this->pending_save;
+
+		if ( null !== $pending_save && $pending_save->matchesSavePost( $post_id_value, $post->post_type, $post->post_parent ) ) {
+			try {
+				$this->save_post_content->handle( $post_id_value, $pending_save->paidContent(), $pending_save->widgetAttributes() );
+			} finally {
+				// 例外時も保存指示を初期化し、後続の save_post へ再消費されないようにする
+				$this->pending_save = null;
+			}
+			// ネストされるリジョン行へ同一の有料部分をコピーするため、消費済みの指示を投稿IDで保持する
+			$this->consumed_saves[ $post_id_value ] = $pending_save;
+			return;
 		}
+
+		if ( 'revision' === $post->post_type ) {
+			$this->copyPaidContentToRevisionRow( $post_id_value, $post->post_parent );
+			return;
+		}
+
+		// 導出の無い save_post（`wp_publish_post` 相当）で保存指示が一致しない場合は何もしない
+	}
+
+	/**
+	 * ネストされるリジョン行へ親の有料部分・販売設定をコピーする。
+	 * コピー元は、消費済みの保存指示、未消費の保存指示（親ID一致・消費しない）、親の現行有料部分の順に決定する。
+	 */
+	private function copyPaidContentToRevisionRow( int $revision_id, int $parent_id ): void {
+		if ( $parent_id <= 0 ) {
+			return;
+		}
+
+		$consumed_save = $this->consumed_saves[ $parent_id ] ?? null;
+		if ( null !== $consumed_save ) {
+			$paid_content      = $consumed_save->paidContent();
+			$widget_attributes = $consumed_save->widgetAttributes();
+		} elseif ( null !== $this->pending_save && $this->pending_save->postId() === $parent_id ) {
+			// フック構成によりリジョンの save_post が親より先に来る場合の互換。保存指示は消費しない。
+			// ID 未確定の指示は照合条件を満たさないため対象にしない。
+			$paid_content      = $this->pending_save->paidContent();
+			$widget_attributes = $this->pending_save->widgetAttributes();
+		} else {
+			$parent            = $this->post_repository->get( PostId::from( $parent_id ) );
+			$paid_content      = $parent->paidContent();
+			$widget_attributes = null === $paid_content ? null : $this->widgetAttributesOf( $parent );
+		}
+
+		// 親に有料部分が無い場合は行を作らず削除もしない
+		if ( null === $paid_content || null === $widget_attributes ) {
+			return;
+		}
+		$this->save_post_content->handle( $revision_id, $paid_content, $widget_attributes );
+	}
+
+	/** 投稿の selling 系フィールドから販売設定を導出する */
+	private function widgetAttributesOf( Post $post ): WidgetAttributes {
+		return WidgetAttributes::from(
+			$post->sellingNetworkCategoryId(),
+			$post->sellingAmount(),
+			$post->sellingSymbol(),
+		);
 	}
 }

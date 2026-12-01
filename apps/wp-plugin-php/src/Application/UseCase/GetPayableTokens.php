@@ -12,9 +12,7 @@ use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Repository\PostRepository;
 use Baywall\Core\Domain\Repository\TokenRepository;
 use Baywall\Core\Domain\Service\InvoiceService;
-use Baywall\Core\Domain\Service\PriceExchangeService;
-use Baywall\Core\Domain\Specification\ChainsSpecification;
-use Baywall\Core\Domain\Specification\TokensSpecification;
+use Baywall\Core\Domain\Service\PayableTokenService;
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\PostId;
 use Baywall\Core\Domain\ValueObject\UnixTimestamp;
@@ -26,7 +24,7 @@ class GetPayableTokens {
 		private readonly PostRepository $post_repository,
 		private readonly ChainRepository $chain_repository,
 		private readonly TokenRepository $token_repository,
-		private readonly PriceExchangeService $price_exchange_service,
+		private readonly PayableTokenService $payable_token_service,
 		private readonly InvoiceService $invoice_service,
 		private readonly Clock $clock
 	) {}
@@ -67,31 +65,15 @@ class GetPayableTokens {
 			return array(); // 販売価格が設定されていない場合は空の配列を返す
 		}
 
-		// 投稿に設定されている販売ネットワークカテゴリかつ接続可能なチェーン一覧を取得
-		$payable_chains = array_filter(
-			$this->chain_repository->all(),
-			( new ChainsSpecification( network_category_id: $selling_network_category_id, is_connectable: true ) )->isSatisfiedBy( ... )
-		);
-
 		/** @var Token[] */
 		$result = array();
 
-		// 各チェーンに対して支払可能なトークンを取得
+		// チェーン登録順 × トークン登録順に支払いに使用できるトークンを抽出
 		$all_tokens = $this->token_repository->all();
-		foreach ( $payable_chains as $chain ) {
-			// 支払可能と設定されているトークンを抽出
+		foreach ( $this->chain_repository->all() as $chain ) {
 			$payable_tokens = array_filter(
 				$all_tokens,
-				( new TokensSpecification( chain_id: $chain->id(), is_payable: true ) )->isSatisfiedBy( ... )
-			);
-
-			// そのうち、レート変換が可能なトークンのみを残す
-			$payable_tokens = array_filter(
-				$payable_tokens,
-				fn( Token $token ) => $this->price_exchange_service->exchangeable(
-					$selling_price,
-					$token->symbol()
-				)
+				fn( Token $token ) => $this->payable_token_service->isPayable( $post, $chain, $token )
 			);
 
 			array_push( $result, ...$payable_tokens );

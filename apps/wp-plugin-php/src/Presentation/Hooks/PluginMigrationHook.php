@@ -92,7 +92,7 @@ class PluginMigrationHook implements Hook {
 						$wp_installed_plugin_version_repository = ( $this->installed_plugin_version_repository )();
 						$is_first_install                       = $this->isFirstInstall( $wp_installed_plugin_version_repository );
 
-						// 動作環境のチェック（環境チェック一式は初回・更新時とも実行し、WordPress・PHPバージョンのサポートチェックは初回インストール時のみ実行）
+						// 動作環境のチェック（環境チェック一式は初回・更新時とも実行し、WordPress・PHPバージョンのサポートチェックとHTTPSサイトチェックは初回インストール時のみ実行）
 						$this->checkSystem( $is_first_install );
 
 						// マイグレーション実行
@@ -128,9 +128,9 @@ class PluginMigrationHook implements Hook {
 	/**
 	 * 動作環境のチェックを行います
 	 *
-	 * @param bool $check_cms_version WordPress・PHPバージョンのサポートチェックを実行するかどうか（初回インストール時のみ true）
+	 * @param bool $check_first_install_only 初回インストール時のみ実行するチェック（WordPress・PHP バージョンのサポートチェック、HTTPS サイトチェック）を実行するかどうか
 	 */
-	private function checkSystem( bool $check_cms_version ): void {
+	private function checkSystem( bool $check_first_install_only ): void {
 		// 64ビットのPHP環境であることを確認
 		$runtime_environment_checker = ( $this->runtime_environment_checker )();
 		$runtime_environment_checker->checkIs64bit( PHP_INT_SIZE );
@@ -145,10 +145,10 @@ class PluginMigrationHook implements Hook {
 			throw new \RuntimeException( '[CFE0F8E3] This plugin does not support WordPress Multisite.' );
 		}
 
-		// WordPress・PHPバージョンのサポートチェックは初回インストール時のみ実行する。
+		// WordPress・PHPバージョンのサポートチェックとHTTPSサイトチェックは初回インストール時のみ実行する。
 		// プラグイン更新時は、プラグインの自動更新機能(PluginUpdateCheckHook)導入以降、
 		// 更新のたびにチェックが走るのは不適切なため、初回インストール時に限定する。
-		if ( $check_cms_version ) {
+		if ( $check_first_install_only ) {
 			$plugin_compatibility_checker = ( $this->plugin_compatibility_checker )();
 
 			$wp_version = $wordpress_property_provider->wpVersion();
@@ -158,6 +158,10 @@ class PluginMigrationHook implements Hook {
 			if ( ! $plugin_compatibility_checker->isSupportPhpVersion( PHP_VERSION ) ) {
 				throw new \RuntimeException( '[1ED6C82B] This plugin does not support PHP version ' . PHP_VERSION . '.' );
 			}
+
+			// HTTPS サイトチェック（初回インストール時のみ）。
+			// リバースプロキシ配下ではオリジン側の is_ssl() が false になり得るため `home_url` の値を使用。
+			$runtime_environment_checker->checkHomeUrlIsHttps( $wordpress_property_provider->homeUrl() );
 		}
 	}
 

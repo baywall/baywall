@@ -5,17 +5,18 @@ namespace Baywall\Core\Infrastructure\WordPress\Plugin;
 
 use Baywall\Core\Application\Logging\AppLogService;
 use Baywall\Core\Application\Repository\InstalledPluginVersionRepository;
+use Baywall\Core\Application\Port\Environment;
 use Baywall\Core\Application\Port\PluginMigrationService;
 use Baywall\Core\Application\ValueObject\PluginVersion;
 use Baywall\Core\Infrastructure\WordPress\Database\Migration\MigrationLocator;
-use Baywall\Core\Infrastructure\WordPress\Service\WpEnvironment;
 
 class WpPluginMigrationService implements PluginMigrationService {
 	public function __construct(
 		private readonly InstalledPluginVersionRepository $installed_plugin_version_repository,
 		private readonly WpPluginInfoProvider $plugin_info_provider,
 		private readonly MigrationLocator $migration_locator,
-		private readonly AppLogService $app_log_service
+		private readonly AppLogService $app_log_service,
+		private readonly Environment $environment
 	) {}
 
 	/** @inheritdoc */
@@ -86,12 +87,15 @@ class WpPluginMigrationService implements PluginMigrationService {
 
 		// 開発環境、テスト環境でのみ実行するスクリプトを実行
 		// ※ テスト環境のデータベース初期化は Hook 経由でないため、PluginMigrationHook では呼び出さず、ここで呼び出す
-		$wp_environment = new WpEnvironment();
-		if ( $wp_environment->isDevelopment() || $wp_environment->isTesting() ) {
+		if ( ! $this->environment->isProduction() ) {
+			// setup-devtest-db.php は require の変数スコープ経由でこの Environment を受け取る
+			$environment = $this->environment;
 			// テスト環境で毎回呼び出す必要があるため require_once ではなく require を使用する
 			require __DIR__ . '/../../../../scripts/dev-data/setup-devtest-db.php';
 		} else {
-			assert( $wp_environment->isProduction(), '[8DE77AE4]' );
+			// 開発・テストでない分岐が本番であることの防衛的な保証（isProduction() の定義からは自明）
+			// @phpstan-ignore function.alreadyNarrowedType
+			assert( $this->environment->isProduction(), '[8DE77AE4]' );
 		}
 	}
 }

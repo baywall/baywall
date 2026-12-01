@@ -7,8 +7,8 @@ use Baywall\Core\Application\Logging\AppLogService;
 use Baywall\Core\Constant\Config;
 use Baywall\Core\Application\Logging\ValueObject\LogLevel;
 use Baywall\Core\Application\Service\EnsRpcUrlResolver;
+use Baywall\Core\Application\Port\Environment;
 use Baywall\Core\Infrastructure\WordPress\Service\WpAppManifestFetcher;
-use Baywall\Core\Infrastructure\WordPress\Service\WpEnvironment;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginInfoProvider;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginPackageChecksumVerifier;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginUpdateChecker;
@@ -26,7 +26,7 @@ use Baywall\Core\Infrastructure\WordPress\Service\WordPressPropertyProvider;
 class PluginUpdateCheckHook implements Hook {
 	/**
 	 * @param \Closure(): WpPluginPackageChecksumVerifier $checksum_verifier
-	 * @param \Closure(): WpEnvironment                   $wp_environment
+	 * @param \Closure(): Environment                     $wp_environment
 	 * @param \Closure(): EnsRpcUrlResolver               $ens_rpc_url_resolver
 	 * @param \Closure(): WpAppManifestFetcher            $manifest_fetcher
 	 * @param \Closure(): WpPluginInfoProvider            $plugin_info_provider

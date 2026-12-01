@@ -5,13 +5,12 @@ namespace Baywall\Core\Infrastructure\WordPress\Cookie;
 
 use Baywall\Core\Infrastructure\WordPress\Constant\WpConfig;
 use Baywall\Core\Domain\Service\CookieNameProvider;
-use Baywall\Core\Infrastructure\WordPress\Service\WordPressPropertyProvider;
 
 class WpCookieNameProvider implements CookieNameProvider {
 
 	private const SECURE_PREFIX = '__Secure-';
 
-	public function __construct( private readonly WordPressPropertyProvider $wordpress_property_provider ) {}
+	public function __construct( private readonly WpCookieSecureResolver $cookie_secure_resolver ) {}
 
 	/** @inheritdoc */
 	public function accessToken(): string {
@@ -29,12 +28,11 @@ class WpCookieNameProvider implements CookieNameProvider {
 	}
 
 	private function resolve( string $base_cookie_name ): string {
-		if ( $this->wordpress_property_provider->getEnvironmentType() === 'local' ) {
-			// テスト環境の場合は、セキュアプレフィックスなしのクッキー名を返す
+		if ( ! $this->cookie_secure_resolver->requiresSecurePrefix() ) {
+			// 非本番環境（開発モード・テストモード）では、セキュアプレフィックスなしのクッキー名を返す
 			return $base_cookie_name;
-		} else {
-			assert( strpos( $base_cookie_name, self::SECURE_PREFIX ) !== 0, '[2472BAE7] Base cookie name should not start with secure prefix.' );
-			return self::SECURE_PREFIX . $base_cookie_name;
 		}
+		assert( strpos( $base_cookie_name, self::SECURE_PREFIX ) !== 0, '[2472BAE7] Base cookie name should not start with secure prefix.' );
+		return self::SECURE_PREFIX . $base_cookie_name;
 	}
 }

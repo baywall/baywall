@@ -25,4 +25,9 @@ class HandleNameProvider {
 	public function viewHostStyle(): string {
 		return WpConfig::HANDLE_NAME_VIEW_HOST_STYLE;
 	}
+
+	/** @return non-empty-string */
+	public function adminResponsiveOverflowStyle(): string {
+		return WpConfig::HANDLE_NAME_ADMIN_RESPONSIVE_OVERFLOW_STYLE;
+	}
 }

@@ -66,22 +66,4 @@ class WordPressPropertyProvider implements HomeUrlProvider {
 	public function wpVersion(): string {
 		return get_bloginfo( 'version' );
 	}
-
-	/**
-	 *
-	 * @return 'local'|'development'|'staging'|'production'
-	 */
-	public function getEnvironmentType(): string {
-		// `WP_ENVIRONMENT_TYPE`に設定された値(default: 'production')を返す。
-		// 以下のいずれかの値を返す
-		// - local
-		// - development
-		// - staging
-		// - production
-		$type = wp_get_environment_type();
-		if ( in_array( $type, array( 'local', 'development', 'staging', 'production' ), true ) === false ) {
-			throw new \RuntimeException( "[3C3B73FE] Invalid environment type: {$type}" );
-		}
-		return $type;
-	}
 }

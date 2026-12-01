@@ -15,7 +15,7 @@ readonly class PrivateKey extends SecureStringValueObject {
 
 		// フォーマットチェック(32バイトの値)
 		if ( ! preg_match( '/^0x[a-f0-9]{64}$/', $private_key_value ) ) {
-			throw new \InvalidArgumentException( '[5CE68177] Invalid private key format: ' . $private_key_value );
+			throw new \InvalidArgumentException( '[5CE68177] Invalid private key format.' );
 		}
 	}
 

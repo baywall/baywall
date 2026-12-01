@@ -79,8 +79,18 @@ class AdminPageHook implements Hook {
 		}
 
 		$handle_name_provider = ( $this->handle_name_provider )();
-		$php_var_exporter     = ( $this->php_var_exporter )();
-		$asset_url_provider   = ( $this->asset_url_provider )();
+
+		// コアが`.wp-responsive-open #wpbody`の208pxシフト(782px以下)に対応するoverflow抑止を600px以下にしか置いていない601〜782pxの食い違いの埋め合わせ。プラグインを入れたことで他画面の挙動を変えないため設定画面のみに出力する。
+		$overflow_style_handle = $handle_name_provider->adminResponsiveOverflowStyle();
+		wp_register_style( $overflow_style_handle, false );
+		wp_enqueue_style( $overflow_style_handle );
+		wp_add_inline_style(
+			$overflow_style_handle,
+			"@media screen and (max-width: 782px) {\n\t#wpwrap.wp-responsive-open {\n\t\toverflow-x: hidden;\n\t}\n}"
+		);
+
+		$php_var_exporter   = ( $this->php_var_exporter )();
+		$asset_url_provider = ( $this->asset_url_provider )();
 
 		// 管理画面用のスクリプトを登録する際のハンドル名を取得
 		$handle_name = $handle_name_provider->adminScript();

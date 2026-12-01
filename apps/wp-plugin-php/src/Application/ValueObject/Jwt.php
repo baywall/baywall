@@ -21,7 +21,7 @@ final readonly class Jwt extends StringValueObject {
 	private function checkJwtFormat( string $jwt_value ): void {
 		// 簡易チェック。署名等はチェックしない
 		if ( count( explode( '.', $jwt_value ) ) !== 3 ) {
-			throw new \InvalidArgumentException( '[7935630A] Invalid JWT access token format. ' . $jwt_value );
+			throw new \InvalidArgumentException( '[7935630A] Invalid JWT access token format.' );
 		}
 	}
 }

@@ -37,11 +37,11 @@ class InvoiceService {
 
 		$invoice_token = $this->invoice_token_repository->get( $invoice_token_string );
 		if ( $invoice_token === null ) {
-			throw new AuthenticationFailedException( "[BCD15F61] Invalid invoice token: {$invoice_token_string}" );
+			throw new AuthenticationFailedException( '[BCD15F61] Invalid invoice token.' );
 		}
 		$invoice = $this->invoice_repository->get( $invoice_token->invoiceId() );
 		if ( $invoice === null ) {
-			throw new AuthenticationFailedException( "[AD1EB338] Invoice not found for invoice token: {$invoice_token_string}" );
+			throw new AuthenticationFailedException( '[AD1EB338] Invoice not found for invoice token.' );
 		}
 
 		return $invoice;

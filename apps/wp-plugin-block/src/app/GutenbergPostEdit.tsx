@@ -29,6 +29,7 @@ import {
 	useSettingsErrorNotificationProps,
 } from '../features/notification';
 import { getBlockIcon } from '../shared/lib/icon';
+import { ClassName } from '../shared/ui/ClassName';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -66,7 +67,7 @@ export const GutenbergPostEdit = () => {
 					<tr>
 						<th scope="row">{t('network_category_label')}:</th>
 						<td>
-							<div style={{ display: 'flex', alignItems: 'center', gap: '0.75em' }}>
+							<div className={ClassName.FIELDS}>
 								<SellingNetworkCategorySelect
 									{...useSellingNetworkCategorySelectProps()}
 									label={t('network_category_label')}
@@ -82,11 +83,11 @@ export const GutenbergPostEdit = () => {
 							{t('price_label')}:
 						</th>
 						<td>
-							<div style={{ display: 'flex', alignItems: 'center', gap: '0.75em' }}>
+							<div className={ClassName.FIELDS}>
 								<SellingPriceAmount
 									{...useSellingPriceAmountProps()}
 									aria-labelledby={priceLabelId}
-									style={{ width: '135px', borderRadius: '3px' }}
+									className={ClassName.PRICE_AMOUNT}
 								/>
 								<SellingPriceSymbolSelect
 									{...useSellingPriceSymbolSelectProps()}

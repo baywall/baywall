@@ -20,7 +20,7 @@ readonly class WpInvoiceTokenHashString extends SecureStringValueObject {
 	public static function from( InvoiceTokenString $invoice_token_string ): self {
 		// 外部入力がそのまま届くため合成前に形式を検証する（`assert` は `zend.assertions=-1` で評価されないため使わない）
 		if ( preg_match( self::TOKEN_VALUE_PATTERN, $invoice_token_string->value() ) !== 1 ) {
-			throw new \InvalidArgumentException( '[EA028F00] Invalid invoice token format: ' . $invoice_token_string->value() );
+			throw new \InvalidArgumentException( '[EA028F00] Invalid invoice token format.' );
 		}
 
 		$parts           = explode( '.', $invoice_token_string->value() );

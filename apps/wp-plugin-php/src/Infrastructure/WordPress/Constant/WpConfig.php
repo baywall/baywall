@@ -138,4 +138,6 @@ final class WpConfig {
 	public const HANDLE_NAME_VIEW_SCRIPT = '7f21752c82485b2bc9afb940ba2a6794'; // 『public/view/index.js』(文字列)のMD5ハッシュ値
 	/** 投稿表示用ホスト要素スタイルのハンドル名 */
 	public const HANDLE_NAME_VIEW_HOST_STYLE = '8b57f78d400e2a3d3d83373cd57e671a';
+	/** 管理画面用横overflow抑止スタイルのハンドル名 */
+	public const HANDLE_NAME_ADMIN_RESPONSIVE_OVERFLOW_STYLE = '77b0b24d9da48df057c790d2d06e7cec'; // 『admin-responsive-overflow-style』(文字列)のMD5ハッシュ値
 }

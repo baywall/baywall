@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 namespace Baywall\Core\Infrastructure\WordPress\Service;
 
+use Baywall\Core\Application\Port\Environment;
 use Baywall\Core\Infrastructure\WordPress\Constant\WpConfig;
 
 /**
  * インストールされている環境から情報を取得するクラス。
  * マシンに配置されているファイルやインストール済みのデータベースなど、実行環境によって異なる情報を取得する場合に使用します。
  */
-class WpEnvironment {
+class WpEnvironment implements Environment {
 
 	/** developmentモードを判定するためのディレクトリパス */
 	private const DEVELOPMENT_MODE_CHECK_DIR = WpConfig::ROOT_DIR . '/node_modules';

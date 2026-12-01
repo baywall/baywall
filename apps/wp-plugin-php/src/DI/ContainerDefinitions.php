@@ -5,6 +5,7 @@ namespace Baywall\Core\DI;
 
 use Baywall\Core\Application\Port\AccessTokenExpirationProvider;
 use Baywall\Core\Application\Port\Clock;
+use Baywall\Core\Application\Port\Environment;
 use Baywall\Core\Application\Port\CookieWriter;
 use Baywall\Core\Application\Port\AccessTokenRequestProvider;
 use Baywall\Core\Application\Port\AccessTokenCookieProvider;
@@ -122,6 +123,7 @@ use Baywall\Core\Infrastructure\WordPress\Cookie\WpCookieNameProvider;
 use Baywall\Core\Infrastructure\WordPress\Auth\WpAccessTokenRequestProvider;
 use Baywall\Core\Infrastructure\WordPress\Constant\WpConfig;
 use Baywall\Core\Infrastructure\WordPress\Service\WordPressPropertyProvider;
+use Baywall\Core\Infrastructure\WordPress\Service\WpEnvironment;
 use Baywall\Core\Infrastructure\WordPress\Service\WpAdminNotificationService;
 use Baywall\Core\Infrastructure\WordPress\Service\WpAppManifestFetcher;
 use Baywall\Core\Infrastructure\WordPress\Service\WpCachedAppManifestFetchService;
@@ -228,6 +230,7 @@ final class ContainerDefinitions {
 
 			// Service
 			Clock::class                                   => autowire( SystemClock::class ),
+			Environment::class                             => autowire( WpEnvironment::class ),
 			CookieWriter::class                            => autowire( CookieWriterImpl::class ),
 			RateProvider::class                            => get( RateProviderImpl::class ),
 			UserAccessProvider::class                      => autowire( WpUserAccessProvider::class ),

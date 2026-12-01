@@ -11,9 +11,12 @@ use Baywall\Core\Application\Service\TransactionRunner;
 use Baywall\Core\Application\Service\UserAccessChecker;
 use Baywall\Core\Application\UseCase\InitCrawledBlockNumber;
 use Baywall\Core\Domain\Exception\ValidationFailedException;
+use Baywall\Core\Domain\Repository\ChainRepository;
+use Baywall\Core\Domain\Repository\PostRepository;
 use Baywall\Core\Domain\Repository\TokenRepository;
 use Baywall\Core\Domain\Service\InvoiceService;
 use Baywall\Core\Domain\Service\InvoiceTokenService;
+use Baywall\Core\Domain\Service\PayableTokenService;
 use Baywall\Core\Domain\Service\ServerSignerService;
 use Baywall\Core\Domain\Service\SiteStatusService;
 use Baywall\Core\Domain\ValueObject\Address;
@@ -27,6 +30,9 @@ class IssueInvoice {
 		private readonly TransactionRunner $transaction_runner,
 		private readonly InvoiceService $invoice_service,
 		private readonly TokenRepository $token_repository,
+		private readonly PostRepository $post_repository,
+		private readonly ChainRepository $chain_repository,
+		private readonly PayableTokenService $payable_token_service,
 		private readonly ServerSignerService $server_signer_service,
 		private readonly InitCrawledBlockNumber $init_crawled_block_number,
 		private readonly InvoiceTokenService $invoice_token_service,
@@ -54,6 +60,14 @@ class IssueInvoice {
 		$payment_token = $this->token_repository->get( $chain_id, $token_address );
 		if ( $payment_token === null ) {
 			throw new \InvalidArgumentException( "[BA148318] Payment token not found for chain ID: {$chain_id} and address: {$token_address}" );
+		}
+
+		// 請求書・署名・Cookie を作る前に支払いに使用できるトークンかを判定する。
+		// 発行後に無効化すると既発行の正当な請求書が壊れるため、ゲートは新規発行時のみに置く。
+		$post  = $this->post_repository->get( $post_id );
+		$chain = $this->chain_repository->get( $chain_id );
+		if ( null === $chain || ! $this->payable_token_service->isPayable( $post, $chain, $payment_token ) ) {
+			throw new ValidationFailedException( "[9FFD1B48] Payment token is not payable. post_id: {$post_id}, chain_id: {$chain_id}, token_address: {$token_address}" );
 		}
 
 		// 古い請求書トークンデータを削除

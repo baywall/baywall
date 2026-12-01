@@ -21,6 +21,7 @@ use Baywall\Core\Application\Logging\AppLogService;
 use Baywall\Core\Application\Logging\ErrorLogWriter;
 use Baywall\Core\Application\Repository\InstalledPluginVersionRepository;
 use Baywall\Core\Application\Port\Clock;
+use Baywall\Core\Application\Port\Environment;
 use Baywall\Core\Application\Port\PluginDeactivationService;
 use Baywall\Core\Application\Port\PluginAutoUpdateStateProvider;
 use Baywall\Core\Application\Port\PluginMigrationService;
@@ -53,7 +54,6 @@ use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginInfoProvider;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginPackageChecksumVerifier;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginUpdateChecker;
 use Baywall\Core\Infrastructure\WordPress\Service\WpAppManifestFetcher;
-use Baywall\Core\Infrastructure\WordPress\Service\WpEnvironment;
 use Baywall\Core\Infrastructure\WordPress\Service\WpExceptionConverter;
 use Baywall\Core\Infrastructure\WordPress\Service\WordPressPropertyProvider;
 use Baywall\Core\Presentation\Hooks\AdminPageHook;
@@ -208,7 +208,7 @@ $main = function () {
 	// プラグインの自動アップデートチェック
 	$plugin_update_check_hook = new PluginUpdateCheckHook(
 		fn() => $container->get( WpPluginPackageChecksumVerifier::class ),
-		fn() => $container->get( WpEnvironment::class ),
+		fn() => $container->get( Environment::class ),
 		fn() => $container->get( EnsRpcUrlResolver::class ),
 		fn() => $container->get( WpAppManifestFetcher::class ),
 		fn() => $container->get( WpPluginInfoProvider::class ),
@@ -221,7 +221,7 @@ $main = function () {
 	// プラグイン一覧の注意メッセージ
 	$plugin_row_meta_hook = new PluginRowMetaHook(
 		fn() => $container->get( WpPluginInfoProvider::class ),
-		fn() => $container->get( WpEnvironment::class ),
+		fn() => $container->get( Environment::class ),
 		fn() => $container->get( PluginAutoUpdateStateProvider::class ),
 		fn() => $container->get( EnsRpcUrlResolver::class ),
 	);

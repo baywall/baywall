@@ -15,4 +15,54 @@
 		padding-top: 0 !important;
 		padding-bottom: 0 !important;
 	}
+
+	// 設定行のコンテナ。ラベル(th)とコントロール(td)を横並びにする
+	.baywall-fields {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+	}
+
+	// 販売価格入力。狭幅では下のメディアクエリで幅を可変にする
+	.baywall-price-amount {
+		width: 135px;
+		border-radius: 3px;
+	}
+
+	// 600px未満: ラベルとコントロールを縦積みにする
+	// ※ メディアクエリはブロックエディタのiframe幅に対して評価される（設定サイドバーを閉じているときは画面幅と一致する）
+	@media (max-width: 599px) {
+		.form-table,
+		.form-table tbody,
+		.form-table tr,
+		.form-table th,
+		.form-table td {
+			display: block;
+			width: auto;
+		}
+
+		.form-table th {
+			padding: 0 0 4px;
+		}
+
+		.form-table td {
+			padding: 0;
+		}
+
+		// 行と行の間に余白を取る
+		.form-table tr + tr th {
+			padding-top: 12px;
+		}
+
+		// 価格入力(全幅)と通貨シンボルを横に並べると狭いため、折り返して縦に並べる
+		.baywall-fields {
+			flex-wrap: wrap;
+		}
+
+		.baywall-price-amount {
+			width: 100%;
+			// WP 6.6 系はエディタのiframeにforms.cssが読み込まれ`input { margin: 0 1px }`が効くため、行幅いっぱいに広げるには打ち消す
+			margin: 0;
+		}
+	}
 }

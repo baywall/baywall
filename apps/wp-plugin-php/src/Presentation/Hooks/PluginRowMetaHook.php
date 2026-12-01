@@ -5,8 +5,8 @@ namespace Baywall\Core\Presentation\Hooks;
 
 use Baywall\Core\Application\Port\PluginAutoUpdateStateProvider;
 use Baywall\Core\Application\Service\EnsRpcUrlResolver;
+use Baywall\Core\Application\Port\Environment;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginInfoProvider;
-use Baywall\Core\Infrastructure\WordPress\Service\WpEnvironment;
 
 /**
  * プラグイン一覧に注意メッセージを表示するフック。
@@ -18,7 +18,7 @@ use Baywall\Core\Infrastructure\WordPress\Service\WpEnvironment;
 class PluginRowMetaHook implements Hook {
 	/**
 	 * @param \Closure(): WpPluginInfoProvider          $plugin_info_provider
-	 * @param \Closure(): WpEnvironment                 $wp_environment
+	 * @param \Closure(): Environment                   $wp_environment
 	 * @param \Closure(): PluginAutoUpdateStateProvider $auto_update_state_provider
 	 * @param \Closure(): EnsRpcUrlResolver             $ens_rpc_url_resolver
 	 */
