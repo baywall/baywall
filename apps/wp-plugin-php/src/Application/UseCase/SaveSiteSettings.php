@@ -30,8 +30,15 @@ class SaveSiteSettings {
 	public function handle( bool $paused, ?SctaUrl $scta_url, bool $purge_on_uninstall, ThemeSetting $theme_setting ): bool {
 		$this->user_access_checker->checkHasAdminRole(); // 管理者権限が必要
 
-		if ( $scta_url !== null && ! str_starts_with( $scta_url->value(), $this->home_url_provider->homeUrl() ) ) {
-			throw new \InvalidArgumentException( '[57280AEF] sctaUrl must start with homeUrl.' );
+		if ( $scta_url !== null ) {
+			// userinfo を含むURLは表示上のホストと実際の接続先がずれるため、特商法URLとして許可しない
+			if ( $scta_url->hasUserInfo() ) {
+				throw new \InvalidArgumentException( '[34E9A6A9] sctaUrl must not contain userinfo.' );
+			}
+			// 前方一致では `https://example.com.evil.tld/...` のような別ホストを許容するため origin で判定する
+			if ( ! $scta_url->isUnderHomeUrl( $this->home_url_provider->homeUrl() ) ) {
+				throw new \InvalidArgumentException( '[57280AEF] sctaUrl must be under homeUrl.' );
+			}
 		}
 
 		$result = $this->transaction_runner->transactional(

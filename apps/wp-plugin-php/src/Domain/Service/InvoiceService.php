@@ -5,11 +5,11 @@ namespace Baywall\Core\Domain\Service;
 
 use Baywall\Core\Constant\Config;
 use Baywall\Core\Domain\Entity\Invoice;
+use Baywall\Core\Domain\Entity\InvoiceToken;
 use Baywall\Core\Domain\Entity\Token;
 use Baywall\Core\Domain\Exception\AuthenticationFailedException;
 use Baywall\Core\Domain\Exception\DuplicatePurchaseException;
 use Baywall\Core\Domain\Repository\InvoiceRepository;
-use Baywall\Core\Domain\Repository\InvoiceTokenRepository;
 use Baywall\Core\Domain\Repository\PausedRepository;
 use Baywall\Core\Domain\Repository\PostRepository;
 use Baywall\Core\Domain\Repository\SearchCondition\InvoiceSearchCondition;
@@ -17,7 +17,6 @@ use Baywall\Core\Domain\Repository\SellerRepository;
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\ChainId;
 use Baywall\Core\Domain\ValueObject\InvoiceId;
-use Baywall\Core\Domain\ValueObject\InvoiceTokenString;
 use Baywall\Core\Domain\ValueObject\PostId;
 use Baywall\Core\Domain\ValueObject\UnixTimestamp;
 
@@ -28,17 +27,11 @@ class InvoiceService {
 		private readonly TokenAmountConverter $token_amount_converter,
 		private readonly SellerRepository $seller_repository,
 		private readonly InvoiceRepository $invoice_repository,
-		private readonly InvoiceTokenRepository $invoice_token_repository,
 		private readonly PausedRepository $paused_repository
 	) {}
 
-	/** 請求書トークンの文字列から請求書を取得します。 */
-	public function getByInvoiceTokenString( InvoiceTokenString $invoice_token_string ): Invoice {
-
-		$invoice_token = $this->invoice_token_repository->get( $invoice_token_string );
-		if ( $invoice_token === null ) {
-			throw new AuthenticationFailedException( '[BCD15F61] Invalid invoice token.' );
-		}
+	/** 請求書トークンから請求書を取得します。 */
+	public function getByInvoiceToken( InvoiceToken $invoice_token ): Invoice {
 		$invoice = $this->invoice_repository->get( $invoice_token->invoiceId() );
 		if ( $invoice === null ) {
 			throw new AuthenticationFailedException( '[AD1EB338] Invoice not found for invoice token.' );

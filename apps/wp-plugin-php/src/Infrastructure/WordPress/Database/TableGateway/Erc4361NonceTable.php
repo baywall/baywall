@@ -72,16 +72,24 @@ class Erc4361NonceTable {
 		assert( $result === 1 || $result === 2, '[E8615BF7]' );
 	}
 
-	public function delete( Address $address ): void {
+	public function delete( Address $address, Erc4361NonceString $erc4361_nonce_string ): int {
+		// 検証に使ったnonceと一致する行だけを削除する。nonceが上書きされていた場合は0行になり、別nonceの行を消さない
 		$sql = $this->wpdb->named_prepare(
 			<<<SQL
 				DELETE FROM `{$this->table_name}`
 				WHERE `wallet_address` = :wallet_address
+				AND `erc4361_nonce` = :erc4361_nonce
 			SQL,
-			array( ':wallet_address' => $address->value() )
+			array(
+				':wallet_address' => $address->value(),
+				':erc4361_nonce'  => $erc4361_nonce_string->value(),
+			)
 		);
 
-		$this->wpdb->query( $sql );
+		$result = $this->wpdb->query( $sql );
+		// DELETEはaffected rows（int）を返す。`true`を返すのはCREATE/ALTER/TRUNCATE/DROPのみ
+		assert( is_int( $result ), '[7882C993]' );
+		return $result;
 	}
 
 	public function deleteExpired( UnixTimestamp $target_time ): void {

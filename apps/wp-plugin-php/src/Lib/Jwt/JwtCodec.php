@@ -89,11 +89,15 @@ class JwtCodec {
 			throw new \InvalidArgumentException( "[97391C4B] JWT header missing 'alg' field." );
 		} elseif ( ! is_array( $payload ) ) {
 			throw new \InvalidArgumentException( '[400F78C8] Invalid JWT payload.' );
+		} elseif ( ! is_string( $header['alg'] ) ) {
+			// 文字列以外を連想配列のキーに使うと TypeError になるため、ここで型を検証する
+			throw new \InvalidArgumentException( "[2B7E5E0D] JWT header 'alg' field must be a string." );
 		}
 		$alg            = $header['alg'];
 		$hash_algorithm = $this->supported_algorithm_map[ $alg ] ?? null;
 		if ( $hash_algorithm === null ) {
-			throw new \InvalidArgumentException( "[F8F5FAEB] Unsupported JWT algorithm: {$alg}" );
+			// 攻撃者が制御可能な値（alg）はメッセージに埋め込まない
+			throw new \InvalidArgumentException( '[F8F5FAEB] Unsupported JWT algorithm.' );
 		}
 
 		// 署名検証

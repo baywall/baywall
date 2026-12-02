@@ -66,27 +66,35 @@ class RefreshTokenTable {
 		}
 	}
 
-	public function update( RefreshToken $refresh_token ): void {
-		$revoked_at_value         = $refresh_token->revokedAt()?->value();
-		$refresh_token_hash_value = WpRefreshTokenHashString::from( $refresh_token->token() )->value();
+	/**
+	 * まだ無効化されていない場合のみリフレッシュトークンを無効化します
+	 *
+	 * 呼び出し前に `RefreshToken::revoke()` で無効化日時を設定しておくこと。
+	 *
+	 * @return bool 無効化した場合は true。既に無効化済み・対象が存在しない場合は false
+	 */
+	public function revokeIfActive( RefreshToken $refresh_token ): bool {
+		if ( $refresh_token->revokedAt() === null ) {
+			throw new \InvalidArgumentException( '[AB54EACD] When revoking a refresh token, revoked_at must not be null.' );
+		}
 
 		$result = $this->wpdb->update(
 			$this->table_name,
 			array(
 				// ※ `expires_at`は更新しないこと
-				'revoked_at' => $revoked_at_value,
+				'revoked_at' => $refresh_token->revokedAt()->value(),
 				'updated_at' => $this->clock->now()->value(),
 			),
 			array(
-				'refresh_token_hash' => $refresh_token_hash_value,
+				'refresh_token_hash' => WpRefreshTokenHashString::from( $refresh_token->token() )->value(),
+				// `$wpdb->update()` は null を `IS NULL` に変換するため、この条件が compare-and-set になる
+				'revoked_at'         => null,
 			),
 			array( '%d', '%d' ),
 			array( '%s' )
 		);
 
-		if ( $result !== 1 ) {
-			throw new \RuntimeException( '[2AFE05DC] Failed to update refresh token record.' );
-		}
+		return $result === 1;
 	}
 
 	/**

@@ -47,6 +47,7 @@ class TokenAmountConverter {
 
 	/** 小数点以下桁数から基本単位への変換倍率を計算します */
 	private function calculateBaseUnitMultiplier( Decimals $decimals ): Amount {
-		return Amount::from( (string) ( 10 ** $decimals->value() ) );
+		// 10 ** $decimals は 19 桁以上で float になり、"1.0E+19" のような指数表記で Amount::from() に拒否される
+		return Amount::from( bcpow( '10', (string) $decimals->value() ) );
 	}
 }

@@ -1,5 +1,4 @@
-import type { Placeholder as PlaceholderType } from '@wordpress/components';
-const Placeholder = window.wp.components.Placeholder as typeof PlaceholderType;
+import { Placeholder } from '@wordpress/components';
 import {
 	SellingPriceSymbolSelect,
 	useAutoSelectSellingPriceSymbol,
@@ -20,12 +19,15 @@ import {
 import { useSyncWidgetAttributes } from './useSyncWidgetAttributes';
 import { useQueryErrorLog } from './useQueryErrorLog';
 import { useControlEditorSaving } from '../features/control-editor-saving';
+import { useWarnNestedPaywallBlockSnackbar } from '../features/paywall-block-nesting';
 import {
 	ApiErrorNotification,
 	NotSellableCategoryNotification,
+	PostPasswordNotification,
 	SettingsErrorNotification,
 	useApiErrorNotificationProps,
 	useNotSellableCategoryNotificationProps,
+	usePostPasswordNotificationProps,
 	useSettingsErrorNotificationProps,
 } from '../features/notification';
 import { getBlockIcon } from '../shared/lib/icon';
@@ -39,6 +41,7 @@ export const GutenbergPostEdit = () => {
 	const priceLabelId = useId();
 	useSyncWidgetAttributes(); // Attributesと画面の状態を同期
 	useControlEditorSaving(); // 投稿の保存制御
+	useWarnNestedPaywallBlockSnackbar(); // コンテナブロック内にある場合の警告通知
 	useAutoSelectSellingNetworkCategory(); // 販売ネットワークカテゴリの自動選択
 	useInitSellingPriceAmountValue(); // 販売価格の初期値設定
 	useAutoSelectSellingPriceSymbol(); // 販売価格の通貨シンボルの自動選択
@@ -58,6 +61,7 @@ export const GutenbergPostEdit = () => {
 				<ApiErrorNotification {...useApiErrorNotificationProps()} />
 				<SettingsErrorNotification {...useSettingsErrorNotificationProps()} />
 				<NotSellableCategoryNotification {...useNotSellableCategoryNotificationProps()} />
+				<PostPasswordNotification {...usePostPasswordNotificationProps()} />
 			</div>
 
 			{/* 設定項目 ※管理画面のcss(.from-table)を流用 */}

@@ -108,14 +108,8 @@ final class WpConfig {
 	private const BLOCK_BUILD_RELATIVE_DIR = 'public/block';
 	/** `block.json`へのパス */
 	public const BLOCK_JSON_PATH = self::ROOT_DIR . '/' . self::BLOCK_BUILD_RELATIVE_DIR . '/block.json';
-	/** ブロックエディタ用の『index.asset.php』ファイルへのパス */
-	public const BLOCK_ASSET_PATH = self::ROOT_DIR . '/' . self::BLOCK_BUILD_RELATIVE_DIR . '/index.asset.php';
-	/** ブロックエディタ用の『index.js』ファイルへの相対パス(URL生成に使用) */
-	public const BLOCK_JS_RELATIVE_PATH = self::BLOCK_BUILD_RELATIVE_DIR . '/index.js';
-	/** ブロックエディタ用の『index.css』ファイルへの相対パス(URL生成に使用) */
-	public const BLOCK_CSS_RELATIVE_PATH = self::BLOCK_BUILD_RELATIVE_DIR . '/index.css';
 	/** ペイウォールブロックスクリプトのハンドル名 */
-	public const HANDLE_NAME_BLOCK_SCRIPT = '6e7ba80738b3f81da8c4f83d13e6a344'; // 『src/block/index.js』(文字列)のMD5ハッシュ値
+	public const HANDLE_NAME_BLOCK_SCRIPT = 'baywall-paywall-editor-script'; // block.jsonの`editorScript`から`register_block_type_from_metadata()`が生成する値（`generate_block_asset_handle()`の命名規約）
 
 	private const ADMIN_BUILD_RELATIVE_DIR = 'public/admin';
 	/** 管理画面用『index.asset.php』ファイルへのパス */

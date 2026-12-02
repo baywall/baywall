@@ -101,6 +101,10 @@ export class Amount implements ValueObject<Amount> {
 				.replace(/0+$/, '') // 末尾の0を削除
 				.replace(/\.$/, ''); // 末尾が小数点の場合、小数点を削除
 		}
+		// 負ゼロはゼロとして扱う（PHP の Amount と文字列表現を揃える）
+		if (amountValue === '-0') {
+			return '0';
+		}
 		return amountValue;
 	}
 

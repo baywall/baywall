@@ -13,6 +13,8 @@
  */
 import './style.scss';
 
+import { registerBlockType } from '@wordpress/blocks';
+
 /**
  * Internal dependencies
  */
@@ -28,7 +30,7 @@ import './app/i18n/i18n'; // i18n初期化処理を実行
  *
  * @see https://developer.wordpress.org/block-editor/reference-guides/block-api/block-registration/
  */
-window.wp.blocks.registerBlockType(metadata.name, {
+registerBlockType(metadata.name, {
 	...(metadata as any),
 	icon: getBlockIcon(),
 	attributes: {

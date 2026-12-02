@@ -18,6 +18,10 @@ final readonly class Amount implements ValueObject {
 			// 小数点以下がなくなった場合は小数点も削除
 			$amount_text = rtrim( $amount_text, '.' );
 		}
+		// 負ゼロはゼロとして扱う（TS の Amount と文字列表現を揃える）
+		if ( '-0' === $amount_text ) {
+			$amount_text = '0';
+		}
 
 		self::checkAmountText( $amount_text );
 		$this->amount_text = $amount_text;

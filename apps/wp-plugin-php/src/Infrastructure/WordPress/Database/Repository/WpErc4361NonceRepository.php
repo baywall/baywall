@@ -32,8 +32,8 @@ class WpErc4361NonceRepository implements Erc4361NonceRepository {
 	}
 
 	/** @inheritDoc */
-	public function delete( Address $address ): void {
-		$this->erc4361_nonce_table->delete( $address );
+	public function delete( Address $address, Erc4361NonceString $nonce ): bool {
+		return 1 === $this->erc4361_nonce_table->delete( $address, $nonce );
 	}
 
 	/** @inheritDoc */

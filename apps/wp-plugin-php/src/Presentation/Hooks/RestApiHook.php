@@ -127,7 +127,7 @@ class RestApiHook implements Hook {
 		$cookie_name_provider = ( $this->cookie_name_provider )();
 
 		// リフレッシュトークンを取得
-		$refresh_token_value = $_COOKIE[ $cookie_name_provider->refreshToken() ] ?? null;
+		$refresh_token_value = $this->readCookie( $cookie_name_provider->refreshToken() );
 
 		try {
 			// リフレッシュトークンが送信されていない場合は例外をスロー
@@ -154,8 +154,7 @@ class RestApiHook implements Hook {
 		$cookie_name_provider = ( $this->cookie_name_provider )();
 
 		// 請求書トークンをCookieから取得
-		/** @var string|null */
-		$invoice_token_string_value = $_COOKIE[ $cookie_name_provider->invoiceToken() ] ?? null;
+		$invoice_token_string_value = $this->readCookie( $cookie_name_provider->invoiceToken() );
 
 		try {
 			if ( $invoice_token_string_value === null ) {
@@ -165,7 +164,10 @@ class RestApiHook implements Hook {
 			( $this->issue_access_token_by_invoice_token )()->handle( $invoice_token_string_value );
 			return new WP_REST_Response( array(), HttpStatus::OK );
 		} catch ( Throwable $e ) {
-			if ( $e instanceof PaymentNotCompletedException ) {
+			if ( $e instanceof AuthenticationFailedException ) {
+				// 認証情報の欠落・不正は想定内の状態なのでログレベルを抑制
+				( $this->app_log_service )()->debug( $e );
+			} elseif ( $e instanceof PaymentNotCompletedException ) {
 				// 支払い未確認は想定内の状態なのでログレベルを抑制
 				( $this->app_log_service )()->info( $e );
 			} else {
@@ -181,8 +183,7 @@ class RestApiHook implements Hook {
 		$cookie_name_provider = ( $this->cookie_name_provider )();
 
 		// リフレッシュトークンをCookieから取得
-		/** @var string|null */
-		$refresh_token_value = $_COOKIE[ $cookie_name_provider->refreshToken() ] ?? null;
+		$refresh_token_value = $this->readCookie( $cookie_name_provider->refreshToken() );
 
 		try {
 			( $this->logout_auth )()->handle( $refresh_token_value );
@@ -204,7 +205,10 @@ class RestApiHook implements Hook {
 				HttpStatus::OK
 			);
 		} catch ( Throwable $e ) {
-			if ( $e instanceof PaymentNotCompletedException ) {
+			if ( $e instanceof AuthenticationFailedException ) {
+				// 認証情報の欠落・不正は想定内の状態なのでログレベルを抑制
+				( $this->app_log_service )()->debug( $e );
+			} elseif ( $e instanceof PaymentNotCompletedException ) {
 				// 未購入・未確認は想定内の状態なのでログレベルを抑制
 				( $this->app_log_service )()->info( $e );
 			} else {
@@ -213,6 +217,12 @@ class RestApiHook implements Hook {
 
 			return ( $this->exception_converter )()->toWpResponse( $e );
 		}
+	}
+
+	/** Cookie は外部入力。配列など文字列以外の値は未送信として扱う（型付き引数での TypeError を防ぐ） */
+	private function readCookie( string $cookie_name ): ?string {
+		$value = $_COOKIE[ $cookie_name ] ?? null;
+		return is_string( $value ) ? $value : null;
 	}
 
 	/** リクエストボディからpostIdを抽出します */

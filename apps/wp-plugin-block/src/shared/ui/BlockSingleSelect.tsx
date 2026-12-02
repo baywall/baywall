@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
-import type { SelectControl as SelectControlType } from '@wordpress/components';
+import { SelectControl } from '@wordpress/components';
 
-const SelectControl = window.wp.components.SelectControl as typeof SelectControlType;
-type SelectControlProps = React.ComponentProps<typeof SelectControlType>;
+type SelectControlProps = React.ComponentProps<typeof SelectControl>;
 
 export interface BlockSingleSelectProps extends Omit<Extract<SelectControlProps, { multiple?: false }>, 'options'> {
 	options: SelectControlProps['options'] | null | undefined;

@@ -28,12 +28,7 @@ class WpRefreshTokenRepository implements RefreshTokenRepository {
 	 * @throws AuthenticationFailedException トークン文字列の形式が不正な場合
 	 */
 	public function get( RefreshTokenString $refresh_token_string ): ?RefreshToken {
-		try {
-			$refresh_token_hash_string = WpRefreshTokenHashString::from( $refresh_token_string );
-		} catch ( \InvalidArgumentException $e ) {
-			// 不正なトークンの場合は認証失敗として例外をスロー
-			throw new AuthenticationFailedException( $e->getMessage(), 0, $e );
-		}
+		$refresh_token_hash_string = $this->toHashString( $refresh_token_string );
 
 		$record = $this->refresh_token_table->get( $refresh_token_hash_string );
 		if ( $record === null ) {
@@ -50,10 +45,25 @@ class WpRefreshTokenRepository implements RefreshTokenRepository {
 	}
 
 	/**
-	 * リフレッシュトークン情報を更新します。
+	 * まだ無効化されていない場合のみリフレッシュトークン情報を無効化します。
+	 *
+	 * @throws AuthenticationFailedException トークン文字列の形式が不正な場合
 	 */
-	public function update( RefreshToken $refresh_token ): void {
-		$this->refresh_token_table->update( $refresh_token );
+	public function revokeIfActive( RefreshToken $refresh_token ): bool {
+		// 形式不正は get() と同じく認証失敗へ正規化する（無効化日時未設定のガードより先に評価する）
+		$this->toHashString( $refresh_token->token() );
+
+		return $this->refresh_token_table->revokeIfActive( $refresh_token );
+	}
+
+	/** @throws AuthenticationFailedException */
+	private function toHashString( RefreshTokenString $refresh_token_string ): WpRefreshTokenHashString {
+		try {
+			return WpRefreshTokenHashString::from( $refresh_token_string );
+		} catch ( \InvalidArgumentException $e ) {
+			// 不正なトークンの場合は認証失敗として例外をスロー
+			throw new AuthenticationFailedException( $e->getMessage(), 0, $e );
+		}
 	}
 
 	/** @inheritdoc */

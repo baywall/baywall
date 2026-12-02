@@ -8,11 +8,13 @@ use Baywall\Core\Application\Logging\AuditLogService;
 use Baywall\Core\Application\Service\AppContractCrawlService;
 use Baywall\Core\Application\Port\Clock;
 use Baywall\Core\Application\Service\ConfirmationsService;
+use Baywall\Core\Application\Service\TransactionRunner;
 use Baywall\Core\Application\Port\InvoiceTokenCookieProvider;
 use Baywall\Core\Application\Service\TokenCookieService;
 use Baywall\Core\Domain\Exception\AuthenticationFailedException;
 use Baywall\Core\Domain\Exception\PaymentNotCompletedException;
 use Baywall\Core\Domain\Repository\ChainRepository;
+use Baywall\Core\Domain\Repository\InvoiceTokenRepository;
 use Baywall\Core\Domain\Service\InvoiceService;
 use Baywall\Core\Domain\Service\InvoiceTokenService;
 use Baywall\Core\Domain\ValueObject\InvoiceTokenString;
@@ -28,11 +30,13 @@ use Baywall\Core\Application\Port\CookieWriter;
 class IssueAccessTokenByInvoiceToken {
 	public function __construct(
 		private readonly AppLogService $app_log_service,
+		private readonly TransactionRunner $transaction_runner,
 		private readonly TokenCookieService $token_cookie_service,
 		private readonly CookieWriter $cookie_writer,
 		private readonly InvoiceTokenService $invoice_token_service,
 		private readonly InvoiceTokenCookieProvider $invoice_token_cookie_provider,
 		private readonly InvoiceService $invoice_service,
+		private readonly InvoiceTokenRepository $invoice_token_repository,
 		private readonly ConfirmationsService $confirmations_service,
 		private readonly ChainRepository $chain_repository,
 		private readonly AppContractCrawlService $app_contract_crawl_service,
@@ -43,8 +47,16 @@ class IssueAccessTokenByInvoiceToken {
 	public function handle( string $invoice_token_string_value ): void {
 		$now                  = $this->clock->now();
 		$invoice_token_string = InvoiceTokenString::from( $invoice_token_string_value );
-		// 請求書トークンの文字列から発行した請求書を取得
-		$invoice = $this->invoice_service->getByInvoiceTokenString( $invoice_token_string );
+
+		// 取得は `transactional()` の外で行う。トランザクション内で同じ行を読み直してから更新すると
+		// MariaDB が `ERROR 1020` を返すため、取得位置をトランザクション内へ戻さないこと。
+		$invoice_token = $this->invoice_token_repository->get( $invoice_token_string );
+		if ( $invoice_token === null ) {
+			throw new AuthenticationFailedException( '[BCD15F61] Invalid invoice token.' );
+		}
+
+		// 請求書トークンから発行した請求書を取得
+		$invoice = $this->invoice_service->getByInvoiceToken( $invoice_token );
 
 		// 支払いの確認が取れた場合の解除時請求書IDを取得
 		$confirmed_invoice_id = $this->confirmations_service->confirmedInvoiceId( $invoice->chainId(), $invoice->postId(), $invoice->buyerAddress() );
@@ -53,8 +65,15 @@ class IssueAccessTokenByInvoiceToken {
 			// (まだ)支払いが確認できない場合は請求書トークンのローテーションを行い、例外をスロー
 			// ※この後ブロックに取り込まれる可能性もあるのでCookieの無効化は行わない
 
-			// 請求書トークンのローテーション(DB更新+Cookie書き込み)
-			$new_invoice_token        = $this->invoice_token_service->rotation( $invoice_token_string, $now );
+			// 請求書トークンのローテーション
+			$new_invoice_token = $this->transaction_runner->transactional(
+				function () use ( $invoice_token, $now ) {
+					return $this->invoice_token_service->rotation( $invoice_token, $now );
+				}
+			);
+
+			// Cookieはレスポンスヘッダとして即時書き込まれ、DBロールバックでは戻せないため、
+			// コミット後に書き込む（ロールバック時にDBとCookieが不整合にならないようにする）
 			$new_invoice_token_cookie = $this->invoice_token_cookie_provider->get( $new_invoice_token );
 			$this->cookie_writer->set( $new_invoice_token_cookie );
 

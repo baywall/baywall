@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { useBlockEditProps } from '../../../shared/lib/block-editor/block-edit-props/useBlockEditProps';
+import { useIsPostPasswordProtected } from '../../../shared/lib/wp/useIsPostPasswordProtected';
+import { useIsPaywallBlockNested } from '../../paywall-block-nesting';
 import { useIsDecimalsError } from '../../selling-price-amount';
 import { useIsSelectedNetworkCategoryNotSellable } from '../../selling-network-category';
 
@@ -17,5 +19,11 @@ export const useShouldLockEditorSaving = (): boolean => {
 	/** 選択中のネットワークカテゴリが販売可能な一覧に無いかどうかを取得 */
 	const isNotSellableCategory = useIsSelectedNetworkCategoryNotSellable();
 
-	return attributesLock || isDecimalsError || isNotSellableCategory;
+	/** ペイウォールブロックがコンテナブロック内にある場合は保存をロックする */
+	const isNested = useIsPaywallBlockNested();
+
+	/** 編集中の投稿にパスワード保護が設定されているかどうかを取得 */
+	const isPasswordProtected = useIsPostPasswordProtected();
+
+	return attributesLock || isDecimalsError || isNotSellableCategory || isNested || isPasswordProtected;
 };

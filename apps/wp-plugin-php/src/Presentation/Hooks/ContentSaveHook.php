@@ -47,9 +47,11 @@ class ContentSaveHook {
 	/**
 	 * 投稿の保存前のフック
 	 *
-	 * @param array<string, mixed> $data
-	 * @param array<string, mixed> $postarr
-	 * @return array<string, mixed>
+	 * `wp_insert_post_data`はスラッシュ済みデータの入出力を前提とする契約。
+	 *
+	 * @param array<string, mixed> $data スラッシュ済みの投稿データ
+	 * @param array<string, mixed> $postarr サニタイズ済み(スラッシュ済み)の投稿データ
+	 * @return array<string, mixed> スラッシュ済みの投稿データ
 	 */
 	public function wpInsertPostDataFilter( array $data, array $postarr ): array {
 		$post_type = (string) ( $postarr['post_type'] ?? '' );
@@ -74,6 +76,12 @@ class ContentSaveHook {
 		$paywall_block_index       = $this->gutenberg_service->findBlockIndex( $blocks, $this->block_name_provider->get() );
 		$dummy_paywall_block_index = $this->gutenberg_service->findBlockIndex( $blocks, $this->block_name_provider->getDummyPaywallBlockName() );
 
+		// 通常のブロックとダミーブロックが共存することは運用上発生しないため、検出時は例外をスローする。
+		if ( $dummy_paywall_block_index !== -1 && $paywall_block_index !== -1 ) {
+			$post_id = absint( $postarr['ID'] ?? 0 );
+			throw new \LogicException( "[5441FA18] Dummy paywall block and paywall block must not coexist in the same post. post ID: {$post_id}" );
+		}
+
 		// すでにダミーに置き換えられている時
 		if ( $dummy_paywall_block_index !== -1 ) {
 			// この投稿は導出を伴わない no-op。保存指示は置換せず、ネストされるリジョンの save_post が
@@ -91,8 +99,10 @@ class ContentSaveHook {
 			$split              = $this->gutenberg_service->splitPaywallBlocks( $blocks, $paywall_block_index );
 			$this->pending_save = PendingSave::fromPostArr( $postarr, $split->paidContent(), $split->widgetAttributes() );
 
-			// $data['post_content'] を「無料部分＋ダミーブロック」に差し替えて返す
-			$data['post_content'] = $this->gutenberg_service->serializeBlocks( $split->replacementBlocks() )->value();
+			// コアはこのフィルタの直後に`wp_unslash()`してから保存するため、再シリアライズした
+			// 本文(`\d+`等のバックスラッシュを含み得る)は`wp_slash()`で包んで返す。
+			$replacement_content  = $this->gutenberg_service->serializeBlocks( $split->replacementBlocks() )->value();
+			$data['post_content'] = wp_slash( $replacement_content );
 			return $data;
 		}
 

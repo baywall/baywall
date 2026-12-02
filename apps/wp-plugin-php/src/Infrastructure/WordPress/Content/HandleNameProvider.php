@@ -6,8 +6,8 @@ namespace Baywall\Core\Infrastructure\WordPress\Content;
 use Baywall\Core\Infrastructure\WordPress\Constant\WpConfig;
 
 class HandleNameProvider {
-	/** @return non-empty-string */
-	public function blockScript(): string {
+	/** ペイウォールブロックのエディタ用スクリプト（block.jsonの`editorScript`）のハンドル名を取得します。 */
+	public function editorScript(): string {
 		return WpConfig::HANDLE_NAME_BLOCK_SCRIPT;
 	}
 

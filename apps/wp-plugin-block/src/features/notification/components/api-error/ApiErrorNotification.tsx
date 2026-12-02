@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
-import type { NoticeList as NoticeListType } from '@wordpress/components';
+import { NoticeList } from '@wordpress/components';
 import { useTranslation } from 'react-i18next';
 import { createApiErrorNotice } from '../../utils/createApiErrorNotice';
 import { type Notices } from '../../../../shared/lib/notice';
 
-const NoticeList = window.wp.components.NoticeList as typeof NoticeListType;
-
-export type ApiErrorNotificationProps = Omit<React.ComponentProps<typeof NoticeListType>, 'notices'> & {
+export type ApiErrorNotificationProps = Omit<React.ComponentProps<typeof NoticeList>, 'notices'> & {
 	/** useQueryのerrorプロパティ */
 	error: unknown;
 };

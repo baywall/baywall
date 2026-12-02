@@ -47,12 +47,17 @@ class IssueAccessTokenByErc4361Signature {
 		}
 
 		$this->transaction_runner->transactional(
-			function () use ( $address ) {
-				// リフレッシュトークン/アクセストークンを発行し、クッキーに保存
-				$this->token_cookie_service->issueAndSetCookies( $address );
+			function () use ( $address, $stored_nonce ) {
+				// 検証に使ったnonceとのCAS削除。先行リクエストに消費されていた場合は0行となり、認証失敗として扱う
+				if ( ! $this->erc4361_nonce_repository->delete( $address, $stored_nonce->nonce() ) ) {
+					throw new ValidationFailedException( "[8D46A586] ERC-4361 nonce already consumed for address: {$address}" );
+				}
 
-				// 保存していたnonceをリポジトリから削除
-				$this->erc4361_nonce_repository->delete( $address );
+				// リフレッシュトークン/アクセストークンを発行し、クッキーに保存
+				// ※ Cookieはレスポンスヘッダとして即時書き込まれ、ロールバックできない。
+				// 消費に敗れたリクエストがCookieを書き込むと、勝ったリクエストのCookieを無効な値で上書きするため、
+				// nonceの消費判定をCookie発行より先に行う
+				$this->token_cookie_service->issueAndSetCookies( $address );
 			}
 		);
 

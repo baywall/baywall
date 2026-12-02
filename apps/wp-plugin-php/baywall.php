@@ -57,6 +57,7 @@ use Baywall\Core\Infrastructure\WordPress\Service\WpAppManifestFetcher;
 use Baywall\Core\Infrastructure\WordPress\Service\WpExceptionConverter;
 use Baywall\Core\Infrastructure\WordPress\Service\WordPressPropertyProvider;
 use Baywall\Core\Presentation\Hooks\AdminPageHook;
+use Baywall\Core\Presentation\Hooks\BlockRegisterHook;
 use Baywall\Core\Presentation\Hooks\ContentDeleteHook;
 use Baywall\Core\Presentation\Hooks\ContentHook;
 use Baywall\Core\Presentation\Hooks\ContentLoadHook;
@@ -157,10 +158,13 @@ $main = function () {
 	);
 	$permalink_settings_notice_hook->register();
 
+	// ペイウォールブロックのサーバー側登録
+	$block_register_hook = new BlockRegisterHook();
+	$block_register_hook->register();
+
 	// 投稿(新規/編集)画面
 	$post_edit_hook = new PostEditHook(
 		fn() => $container->get( HandleNameProvider::class ),
-		fn() => $container->get( WpPluginAssetUrlProvider::class ),
 		fn() => $container->get( PhpVarExporter::class ),
 	);
 	$post_edit_hook->register();

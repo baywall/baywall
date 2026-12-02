@@ -5,7 +5,7 @@ import { useShouldLockEditorSaving } from './useShouldLockEditorSaving';
 /**
  * 投稿編集画面の保存処理の有効/無効を制御します
  *
- * ※ 下書き保存の制御はできません。@see PostSavingController
+ * ※ 明示的な下書き保存も無効になります（WP 6.6.9 では下書き保存ボタンは無効化されません。自動保存は継続します）。@see PostSavingController
  * ※ 公開済み投稿の自動保存は制御していません。（履歴が増えるだけで特に影響はないと判断）
  */
 export const useControlEditorSaving = () => {

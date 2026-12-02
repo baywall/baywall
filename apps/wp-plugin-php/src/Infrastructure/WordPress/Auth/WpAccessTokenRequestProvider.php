@@ -10,8 +10,8 @@ class WpAccessTokenRequestProvider implements AccessTokenRequestProvider {
 	public function __construct( private readonly CookieNameProvider $cookie_name_provider ) {}
 
 	public function get(): ?string {
-		/** @var string|null */
 		$access_token = $_COOKIE[ $this->cookie_name_provider->accessToken() ] ?? null;
-		return $access_token;
+		// Cookie は外部入力。配列など文字列以外の値は未送信として扱う（型付き戻り値での TypeError を防ぐ）
+		return is_string( $access_token ) ? $access_token : null;
 	}
 }

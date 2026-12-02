@@ -39,24 +39,27 @@ abstract class RefreshTokenService {
 	/**
 	 * トークンローテーションを実行します
 	 *
-	 * @param RefreshTokenString $refresh_token_string クライアントから送信されたリフレッシュトークン文字列
-	 * @param UnixTimestamp      $now                  判定の基準とする現在時刻
+	 * トランザクション内で呼び出すこと。
+	 * （古いリフレッシュトークンの無効化と新リフレッシュトークンの追加をアトミックに行うため）
+	 *
+	 * @param RefreshToken  $refresh_token 取得済みのリフレッシュトークン
+	 * @param UnixTimestamp $now           判定の基準とする現在時刻
 	 */
-	public function rotation( RefreshTokenString $refresh_token_string, UnixTimestamp $now ): RefreshToken {
-
-		$refresh_token = $this->refresh_token_repository->get( $refresh_token_string );
+	public function rotation( RefreshToken $refresh_token, UnixTimestamp $now ): RefreshToken {
 
 		// 以下の場合は例外をスロー
-		// - データベースに存在しないリフレッシュトークン
 		// - 無効化されたリフレッシュトークン
 		// - 期限切れのリフレッシュトークン
-		if ( $refresh_token === null || $refresh_token->isRevoked() || $refresh_token->isExpired( $now ) ) {
+		if ( $refresh_token->isRevoked() || $refresh_token->isExpired( $now ) ) {
 			throw new AuthenticationFailedException( '[6E4E2DAB] Invalid refresh token.' );
 		}
 
 		// 古いリフレッシュトークンを無効化
 		$refresh_token->revoke( $now );
-		$this->refresh_token_repository->update( $refresh_token );
+		if ( ! $this->refresh_token_repository->revokeIfActive( $refresh_token ) ) {
+			// 無効化に失敗（すでに無効化済み／対象が存在しない）した場合
+			throw new AuthenticationFailedException( '[DF68A2BE] Failed to revoke the refresh token because it was already revoked.' );
+		}
 
 		// 新しいリフレッシュトークンを生成して保存
 		$new_refresh_token = RefreshToken::create(
@@ -87,7 +90,7 @@ abstract class RefreshTokenService {
 		}
 
 		$refresh_token->revoke( $now );
-		$this->refresh_token_repository->update( $refresh_token );
+		$this->refresh_token_repository->revokeIfActive( $refresh_token );
 	}
 
 	/** 古いリフレッシュトークンデータを削除します */

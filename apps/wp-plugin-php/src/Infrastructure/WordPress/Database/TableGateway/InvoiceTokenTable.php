@@ -68,28 +68,37 @@ class InvoiceTokenTable {
 		}
 	}
 
-	public function update( InvoiceToken $invoice_token ): void {
-		$revoked_at_value         = $invoice_token->revokedAt()?->value();
-		$invoice_token_hash_value = WpInvoiceTokenHashString::from( $invoice_token->token() )->value();
+	/**
+	 * 有効な請求書トークン（`revoked_at IS NULL`）のみを無効化し、無効化できた場合にtrueを返します
+	 *
+	 * `revoked_at` が NULL → 値 に遷移するため、同一秒内の実行でも affected rows は必ず1になります。
+	 * 0行は「他のリクエストが先に無効化した」ことを表します。
+	 */
+	public function revokeIfActive( InvoiceToken $invoice_token ): bool {
+		if ( $invoice_token->revokedAt() === null ) {
+			throw new \InvalidArgumentException( '[E363C405] revoked_at must not be null when revoking an active invoice token.' );
+		}
 
-		$result = $this->wpdb->update(
-			$this->table_name,
-			array(
-				// ※ `expires_at`は更新しないこと
-				'revoked_at' => $revoked_at_value,
-				'updated_at' => $this->clock->now()->value(),
-			),
-			array(
-				'invoice_id'         => $invoice_token->invoiceId()->ulid(),
-				'invoice_token_hash' => $invoice_token_hash_value,
-			),
-			array( '%d', '%d' ),
-			array( '%s', '%s' )
+		$result = $this->wpdb->query(
+			$this->wpdb->named_prepare(
+				<<<SQL
+					UPDATE `{$this->table_name}`
+					SET `revoked_at` = :revoked_at, `updated_at` = :updated_at
+					WHERE `invoice_token_hash` = :invoice_token_hash
+					AND `invoice_id` = :invoice_id
+					AND `revoked_at` IS NULL
+				SQL,
+				array(
+					// ※ `expires_at`は更新しないこと
+					':revoked_at'         => $invoice_token->revokedAt()->value(),
+					':updated_at'         => $this->clock->now()->value(),
+					':invoice_token_hash' => WpInvoiceTokenHashString::from( $invoice_token->token() )->value(),
+					':invoice_id'         => $invoice_token->invoiceId()->ulid(),
+				)
+			)
 		);
 
-		if ( $result !== 1 ) {
-			throw new \RuntimeException( '[E53EA5FE] Failed to update invoice token record.' );
-		}
+		return $result === 1;
 	}
 
 	/**
