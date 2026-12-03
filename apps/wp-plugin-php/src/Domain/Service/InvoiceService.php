@@ -30,8 +30,20 @@ class InvoiceService {
 		private readonly PausedRepository $paused_repository
 	) {}
 
-	/** 請求書トークンから請求書を取得します。 */
-	public function getByInvoiceToken( InvoiceToken $invoice_token ): Invoice {
+	/**
+	 * 請求書トークンから請求書を取得します。
+	 *
+	 * `$now` 時点で有効な請求書トークンのみを解決し、失効済み・期限切れは
+	 * AuthenticationFailedException をスローします。
+	 *
+	 * @param UnixTimestamp $now 判定の基準とする現在時刻
+	 * @throws AuthenticationFailedException 請求書トークンが失効済み・期限切れ、または請求書が存在しない場合
+	 */
+	public function getByValidInvoiceToken( InvoiceToken $invoice_token, UnixTimestamp $now ): Invoice {
+
+		if ( ! $invoice_token->isValid( $now ) ) {
+			throw new AuthenticationFailedException( '[8BB25A13] Invalid invoice token.' );
+		}
 		$invoice = $this->invoice_repository->get( $invoice_token->invoiceId() );
 		if ( $invoice === null ) {
 			throw new AuthenticationFailedException( '[AD1EB338] Invoice not found for invoice token.' );

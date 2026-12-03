@@ -26,6 +26,7 @@ use Baywall\Core\Application\Port\CookieWriter;
  * オンチェーンの解除記録の有無と待機ブロックの判定(`ConfirmationsSpecification`)で請求書トークンの持ち主の確定を行います。
  * 待機ブロック未達は未確認(402)として扱われます。
  * また、オンチェーンの解除時請求書IDが引き換え中の請求書と一致しない場合は認証失敗(401)として拒否します。
+ * 失効済み・期限切れの請求書トークンは、支払い確認の有無にかかわらず認証失敗(401)として拒否します。
  */
 class IssueAccessTokenByInvoiceToken {
 	public function __construct(
@@ -56,7 +57,7 @@ class IssueAccessTokenByInvoiceToken {
 		}
 
 		// 請求書トークンから発行した請求書を取得
-		$invoice = $this->invoice_service->getByInvoiceToken( $invoice_token );
+		$invoice = $this->invoice_service->getByValidInvoiceToken( $invoice_token, $now );
 
 		// 支払いの確認が取れた場合の解除時請求書IDを取得
 		$confirmed_invoice_id = $this->confirmations_service->confirmedInvoiceId( $invoice->chainId(), $invoice->postId(), $invoice->buyerAddress() );

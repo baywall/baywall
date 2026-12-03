@@ -50,7 +50,7 @@ class InvoiceTokenService {
 		// 以下の場合は例外をスロー
 		// - 無効化された請求書トークン
 		// - 期限切れの請求書トークン
-		if ( $invoice_token->isRevoked() || $invoice_token->isExpired( $now ) ) {
+		if ( ! $invoice_token->isValid( $now ) ) {
 			throw new AuthenticationFailedException( '[1109F03D] Invalid invoice token.' );
 		}
 

@@ -208,6 +208,9 @@ class RestApiHook implements Hook {
 			if ( $e instanceof AuthenticationFailedException ) {
 				// 認証情報の欠落・不正は想定内の状態なのでログレベルを抑制
 				( $this->app_log_service )()->debug( $e );
+			} elseif ( $e instanceof ValidationFailedException ) {
+				// リクエストボディの形式不正はクライアント起因の想定内の状態なのでログレベルを抑制
+				( $this->app_log_service )()->debug( $e );
 			} elseif ( $e instanceof PaymentNotCompletedException ) {
 				// 未購入・未確認は想定内の状態なのでログレベルを抑制
 				( $this->app_log_service )()->info( $e );

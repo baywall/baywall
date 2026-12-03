@@ -52,6 +52,11 @@ class InvoiceToken {
 		return $this->revoked_at !== null;
 	}
 
+	/** 請求書トークンが指定時刻に有効かどうかを取得します */
+	public function isValid( UnixTimestamp $now ): bool {
+		return ! $this->isRevoked() && ! $this->isExpired( $now );
+	}
+
 	/** 請求書トークンを取り消します */
 	public function revoke( UnixTimestamp $now ): void {
 		$this->revoked_at = $now;
