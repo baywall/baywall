@@ -54,13 +54,9 @@ class Erc4361Service {
 	}
 
 	/**
-	 * nonceが有効期限を超過しているかを判定します
-	 *
-	 * 境界はpurgeExpiredNonceData()（deleteExpired: issued_at < target_timeを削除）と
-	 * 同一の「厳密超過で期限切れ」とし、期限の基準はConfig::ERC4361_NONCE_DATA_EXPIRATIONを
-	 * 共用する。
+	 * nonceが認証上の有効期間を超過しているかを判定します
 	 */
 	public function isNonceExpired( Erc4361Nonce $nonce ): bool {
-		return $nonce->issuedAt()->value() < $this->clock->now()->value() - Config::ERC4361_NONCE_DATA_EXPIRATION;
+		return $nonce->issuedAt()->value() < $this->clock->now()->value() - Config::ERC4361_NONCE_AUTH_EXPIRATION;
 	}
 }

@@ -37,11 +37,6 @@ class SaveToken {
 		if ( null !== $token ) {
 			// トークンデータが存在する場合は is_payable を更新
 			$token->setIsPayable( $is_payable );
-
-			// isPayable: false への変更は decimals 上限超過トークンの救済経路なので、支払い可能にする場合のみ上限チェックする
-			if ( $is_payable ) {
-				$this->checkDecimalsWithinLimit( $token );
-			}
 		} else {
 			// トークンデータが存在しない場合は新規登録を行うために小数点以下桁数とシンボルを取得する
 			if ( $address->equals( Address::nativeToken() ) ) {
@@ -62,8 +57,10 @@ class SaveToken {
 
 			// トークン情報を新規作成
 			$token = new Token( $chain_id, $address, $symbol, $decimals, $is_payable );
-			$this->checkDecimalsWithinLimit( $token );
 		}
+
+		// 保存前チェック
+		$this->checkDecimalsWithinLimit( $token );
 
 		// トークン情報の新規登録または更新
 		$this->token_repository->save( $token );

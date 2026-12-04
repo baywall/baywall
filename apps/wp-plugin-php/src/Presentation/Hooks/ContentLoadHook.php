@@ -40,14 +40,22 @@ class ContentLoadHook {
 
 	/**
 	 * 投稿の内容をフィルタします。
-	 * 投稿、固定ページの内容に有料記事のウィジェットを追加します。
+	 * メインの投稿・固定ページ本文にのみ有料記事のウィジェットを追加します。
+	 * 副次ループ(`the_content`が副次クエリの投稿を描画する場合)とフィードには追加しません。
 	 */
 	public function theContentFilter( string $content ): string {
+		// フィード本文の生成でも`the_content`フィルタが適用されるため、フィードには追加しない
+		if ( is_feed() ) {
+			return $content;
+		}
+
 		// 有料記事の情報がある場合はウィジェットを結合して返す
 		// ※ $content はすでに `the_content` フィルタが適用された後の内容であることに注意
 		// -> ダミーブロックはコメントだけなので削除済み
 		$post = $this->current_paywalled_post_resolver->resolve();
-		if ( $post === null ) {
+		// 副次ループでは`$GLOBALS['post']`がループ中の投稿に切り替わる。
+		// 描画中の投稿が解決したメイン投稿と一致する場合のみウィジェットを追加する。
+		if ( $post === null || $post->id()->value() !== get_the_ID() ) {
 			return $content;    // ウィジェットが描画されない場合はそのまま返す
 		}
 

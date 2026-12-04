@@ -61,16 +61,27 @@ export class Amount implements ValueObject<Amount> {
 		return Amount.from(D.mul(this.value, other.value).toString());
 	}
 
+	/**
+	 * 除算します。割り切れない場合は小数点以下 decimals 桁で切り捨てます（PHP の Amount::div（bcdiv）と同じ）。
+	 * @param other
+	 * @param decimals
+	 */
 	public div(other: Amount, decimals: Decimals): Amount {
 		if (other.isZero()) {
 			throw new DivideByZeroError();
 		}
 		const D = Decimal.clone({
-			precision: decimals.value,
+			// decimal.js の precision は有効桁数であり bcdiv の scale とは異なる。
+			// 切り捨て位置より上位の桁が中間結果で欠落しないよう、被演算子の桁数から精度を見積もる。
+			precision: this.value.length + other.value.length + decimals.value + 2,
+			// 既定は四捨五入。切り捨て位置の直前で繰り上がると toDecimalPlaces の切り捨てがずれるため、
+			// 中間除算も切り捨てにする。
+			rounding: Decimal.ROUND_DOWN,
 			toExpNeg: Amount.TO_EXP_NEG,
 			toExpPos: Amount.TO_EXP_POS,
 		});
-		return Amount.from(D.div(this.value, other.value).toString());
+		const quotient = D.div(this.value, other.value).toDecimalPlaces(decimals.value, Decimal.ROUND_DOWN);
+		return Amount.from(quotient.toString());
 	}
 
 	public equals(other: Amount): boolean {

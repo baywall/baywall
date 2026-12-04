@@ -12,6 +12,9 @@ use InvalidArgumentException;
  */
 final readonly class Amount implements ValueObject {
 	private function __construct( string $amount_text ) {
+		// 正規化すると末尾小数点が消えて '42.' が '42' として受理されるため、正規化前に入力を検証する（TS の Amount と受理する入力を揃える）
+		self::checkAmountText( $amount_text );
+
 		if ( false !== strpos( $amount_text, '.' ) ) {
 			// 小数点以下の末尾が0の場合は削除
 			$amount_text = rtrim( $amount_text, '0' );
@@ -23,6 +26,7 @@ final readonly class Amount implements ValueObject {
 			$amount_text = '0';
 		}
 
+		// 正規化で不正な形式が生じないことの担保と、保持値の numeric-string 保証を兼ねる
 		self::checkAmountText( $amount_text );
 		$this->amount_text = $amount_text;
 	}

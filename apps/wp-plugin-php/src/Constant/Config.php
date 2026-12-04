@@ -53,6 +53,12 @@ final class Config {
 	/** ログデータの保持期間(秒) */
 	public const LOG_DATA_EXPIRATION = 60 * 60 * 24 * 7; // 7日
 
+	/** ERC-4361 nonceの認証上の有効期間(秒) */
+	public const ERC4361_NONCE_AUTH_EXPIRATION = 60 * 5; // 5分
+
+	/** ログ1件分のメッセージの最大バイト数 */
+	public const LOG_MESSAGE_MAX_BYTES = 32 * 1024;
+
 	/** ERC-4361用のnonceデータをリポジトリから削除する基準（秒） */
 	public const ERC4361_NONCE_DATA_EXPIRATION = 60 * 60 * 24 * 3; // 3日
 

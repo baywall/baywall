@@ -8,6 +8,9 @@ export class Decimals implements ValueObject<Decimals> {
 	// @ts-ignore: unused-variable
 	private [brand]!: void;
 
+	// ERC-20 / AggregatorV3 の decimals() は uint8 を返すため 255 が技術的上限（PHP 実装の Decimals::MAX_VALUE と揃える）
+	private static readonly MAX_VALUE = 255;
+
 	public readonly value: number;
 
 	private constructor(value: number) {
@@ -42,6 +45,9 @@ export class Decimals implements ValueObject<Decimals> {
 			throw new Error(
 				`[844AB833] Decimals must be a non negative integer. ${decimalsValue} (${typeof decimalsValue})`
 			);
+		}
+		if (decimalsValue > Decimals.MAX_VALUE) {
+			throw new Error(`[50850339] Decimals must be no greater than ${Decimals.MAX_VALUE}. ${decimalsValue}`);
 		}
 	}
 }

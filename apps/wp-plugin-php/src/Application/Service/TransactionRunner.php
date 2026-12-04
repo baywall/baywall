@@ -22,7 +22,11 @@ class TransactionRunner {
 			$this->transaction_service->commit();
 			return $result;
 		} catch ( \Throwable $e ) {
-			$this->transaction_service->rollback();
+			try {
+				$this->transaction_service->rollback();
+			} catch ( \Throwable ) {
+				// 接続断では COMMIT と ROLLBACK が連続して失敗し得る。rollback の失敗で元の例外を失わない
+			}
 			throw $e;
 		}
 	}
