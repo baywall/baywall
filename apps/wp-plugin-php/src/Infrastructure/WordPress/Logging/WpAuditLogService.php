@@ -7,13 +7,15 @@ use Baywall\Core\Application\Logging\AuditLogService;
 use Baywall\Core\Application\Logging\ErrorLogWriter;
 use Baywall\Core\Application\Logging\ValueObject\LogLevel;
 use Baywall\Core\Infrastructure\Logging\ErrorLogFormatter;
+use Baywall\Core\Infrastructure\Logging\LogMessageTruncator;
 use Baywall\Core\Infrastructure\WordPress\Database\TableGateway\AuditLogTable;
 
 class WpAuditLogService implements AuditLogService {
 	public function __construct(
 		private readonly AuditLogTable $audit_log_table,
 		private readonly ErrorLogFormatter $error_log_formatter,
-		private readonly ErrorLogWriter $error_log_writer
+		private readonly ErrorLogWriter $error_log_writer,
+		private readonly LogMessageTruncator $log_message_truncator
 	) {}
 
 	private function log( LogLevel $level, string $action, string|\Throwable $message_or_exception ): void {
@@ -24,17 +26,18 @@ class WpAuditLogService implements AuditLogService {
 			} else {
 				$message = $message_or_exception;
 			}
+			$message = $this->log_message_truncator->truncate( $message );
 
 			try {
 				$this->audit_log_table->insert( $level, get_current_user_id(), $action, $message );
 			} catch ( \Throwable $e ) {
-				$wrapped = new \RuntimeException( '[EEC56B1F] Failed to save audit log to database: ' . $original_message, 0, $e );
+				$wrapped = new \RuntimeException( '[EEC56B1F] Failed to save audit log to database: ' . $this->log_message_truncator->truncate( (string) $original_message ), 0, $e );
 				$this->error_log_writer->write( $this->error_log_formatter->toErrorLogText( $level, $wrapped ) );
 			}
 		} catch ( \Throwable $e ) {
 			// ログの無限ループに陥らないようにerror_logで出力するだけ
 			try {
-				$this->error_log_writer->write( (string) $message_or_exception );
+				$this->error_log_writer->write( $this->log_message_truncator->truncate( (string) $message_or_exception ) );
 				$this->error_log_writer->write( (string) $e );
 			} catch ( \Throwable $e2 ) {
 				// Do nothing

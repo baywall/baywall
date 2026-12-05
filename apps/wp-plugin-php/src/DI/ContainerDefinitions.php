@@ -88,6 +88,7 @@ use Baywall\Core\Application\Logging\AuditLogService;
 use Baywall\Core\Application\Logging\ErrorLogWriter;
 use Baywall\Core\Infrastructure\Logging\ErrorLogFormatter;
 use Baywall\Core\Infrastructure\Logging\ErrorLogWriterImpl;
+use Baywall\Core\Infrastructure\Logging\LogMessageTruncator;
 use Baywall\Core\Infrastructure\WordPress\Logging\WpAppLogService;
 use Baywall\Core\Infrastructure\WordPress\Logging\WpAuditLogService;
 use Baywall\Core\Application\Logging\AppLogLevelRepository;
@@ -346,6 +347,7 @@ final class ContainerDefinitions {
 			ErrorLogFormatter::class                       => autowire(),
 			ErrorLogWriter::class                          => autowire( ErrorLogWriterImpl::class ),
 			AppLogLevelRepository::class                   => autowire( WpAppLogLevelRepository::class ),
+			LogMessageTruncator::class                     => autowire(),
 		);
 	}
 }

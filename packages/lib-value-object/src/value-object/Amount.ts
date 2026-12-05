@@ -38,26 +38,17 @@ export class Amount implements ValueObject<Amount> {
 	}
 
 	public add(other: Amount): Amount {
-		const D = Decimal.clone({
-			toExpNeg: Amount.TO_EXP_NEG,
-			toExpPos: Amount.TO_EXP_POS,
-		});
+		const D = Amount.unroundedDecimalConstructor(this, other);
 		return Amount.from(D.add(this.value, other.value).toString());
 	}
 
 	public sub(other: Amount): Amount {
-		const D = Decimal.clone({
-			toExpNeg: Amount.TO_EXP_NEG,
-			toExpPos: Amount.TO_EXP_POS,
-		});
+		const D = Amount.unroundedDecimalConstructor(this, other);
 		return Amount.from(D.sub(this.value, other.value).toString());
 	}
 
 	public mul(other: Amount): Amount {
-		const D = Decimal.clone({
-			toExpNeg: Amount.TO_EXP_NEG,
-			toExpPos: Amount.TO_EXP_POS,
-		});
+		const D = Amount.unroundedDecimalConstructor(this, other);
 		return Amount.from(D.mul(this.value, other.value).toString());
 	}
 
@@ -103,6 +94,23 @@ export class Amount implements ValueObject<Amount> {
 	/** 整数かどうかを取得します */
 	public isInteger(): boolean {
 		return !this.value.includes('.');
+	}
+
+	/**
+	 * 演算結果を丸めない Decimal コンストラクタを生成します。
+	 *
+	 * decimal.js の precision は有効桁数であり、既定の 20 桁では加算・減算・乗算の結果が丸められて
+	 * PHP の Amount（bcadd / bcsub / bcmul は桁落ちしない）と一致しない。真値を保持できる桁数は
+	 * 被演算子の桁数から見積もれるため、文字列長（符号・小数点を含む）から precision を決める。
+	 * @param a 演算の一方の被演算子。文字列長を precision の見積もりに使う。
+	 * @param b 演算のもう一方の被演算子。
+	 */
+	private static unroundedDecimalConstructor(a: Amount, b: Amount): typeof Decimal {
+		return Decimal.clone({
+			precision: a.value.length + b.value.length + 2,
+			toExpNeg: Amount.TO_EXP_NEG,
+			toExpPos: Amount.TO_EXP_POS,
+		});
 	}
 
 	private static format(amountValue: string): string {

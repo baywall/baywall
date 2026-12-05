@@ -8,6 +8,8 @@ use Baywall\Core\Domain\Exception\ValidationFailedException;
 use Baywall\Core\Presentation\GraphQL\RootValue;
 use Baywall\Core\Infrastructure\GraphQL\PluginSchemaProvider;
 use Baywall\Core\Infrastructure\GraphQL\Rule\MutationFieldLimitRule;
+use Baywall\Core\Infrastructure\GraphQL\Rule\QueryComplexityLimitRule;
+use Baywall\Core\Infrastructure\GraphQL\Rule\QueryDepthLimitRule;
 use Baywall\Core\Infrastructure\WordPress\Service\ExceptionCategory;
 use Baywall\Core\Infrastructure\WordPress\Content\RestPropertyProvider;
 use Baywall\Core\Infrastructure\WordPress\Service\WpExceptionConverter;
@@ -193,9 +195,10 @@ class GraphQLHook implements Hook {
 	 */
 	private function buildValidationRules(): array {
 		// $validationRules を渡すとデフォルトルールは自動追加されないため、defaultRules() を土台に含める
+		// 上流の QueryComplexity / QueryDepth は二股 DAG 文書でフラグメントを指数的に再展開するため、メモ化した自前ルールを使う
 		$rules                                  = DocumentValidator::defaultRules();
-		$rules[ QueryComplexity::class ]        = new QueryComplexity( Config::GRAPHQL_MAX_COMPLEXITY );
-		$rules[ QueryDepth::class ]             = new QueryDepth( Config::GRAPHQL_MAX_QUERY_DEPTH );
+		$rules[ QueryComplexity::class ]        = new QueryComplexityLimitRule( Config::GRAPHQL_MAX_COMPLEXITY );
+		$rules[ QueryDepth::class ]             = new QueryDepthLimitRule( Config::GRAPHQL_MAX_QUERY_DEPTH );
 		$rules[ DisableIntrospection::class ]   = new DisableIntrospection( DisableIntrospection::ENABLED );
 		$rules[ MutationFieldLimitRule::class ] = new MutationFieldLimitRule( Config::GRAPHQL_MUTATION_FIELD_MAX_COUNT );
 		return $rules;
