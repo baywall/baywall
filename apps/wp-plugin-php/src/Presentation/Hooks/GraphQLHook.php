@@ -8,8 +8,6 @@ use Baywall\Core\Domain\Exception\ValidationFailedException;
 use Baywall\Core\Presentation\GraphQL\RootValue;
 use Baywall\Core\Infrastructure\GraphQL\PluginSchemaProvider;
 use Baywall\Core\Infrastructure\GraphQL\Rule\MutationFieldLimitRule;
-use Baywall\Core\Infrastructure\GraphQL\Rule\QueryComplexityLimitRule;
-use Baywall\Core\Infrastructure\GraphQL\Rule\QueryDepthLimitRule;
 use Baywall\Core\Infrastructure\WordPress\Service\ExceptionCategory;
 use Baywall\Core\Infrastructure\WordPress\Content\RestPropertyProvider;
 use Baywall\Core\Infrastructure\WordPress\Service\WpExceptionConverter;
@@ -17,7 +15,6 @@ use Baywall\Core\Infrastructure\WordPress\Auth\WpNonceService;
 use GraphQL\GraphQL;
 use GraphQL\Validator\DocumentValidator;
 use GraphQL\Validator\Rules\DisableIntrospection;
-use GraphQL\Validator\Rules\QueryComplexity;
 use GraphQL\Validator\Rules\QueryDepth;
 use GraphQL\Validator\Rules\ValidationRule;
 
@@ -107,7 +104,7 @@ class GraphQLHook implements Hook {
 		$root_value_instance = ( $this->root_value )();
 		$root_value          = $root_value_instance->get();
 
-		$result = GraphQL::executeQuery( $schema, $query, $root_value, null, $variable_values, $operation_name, validationRules: $this->buildValidationRules() )
+		$result = GraphQL::executeQuery( $schema, $query, $root_value, null, $variable_values, $operation_name, validationRules: $this->buildValidationRules(), executionOptions: array( 'maxQueryComplexity' => Config::GRAPHQL_MAX_COMPLEXITY ) )
 			// https://webonyx.github.io/graphql-php/error-handling/#custom-error-handling-and-formatting
 			->setErrorsHandler(
 				function ( array $errors, callable $formatter ): array {
@@ -195,10 +192,9 @@ class GraphQLHook implements Hook {
 	 */
 	private function buildValidationRules(): array {
 		// $validationRules を渡すとデフォルトルールは自動追加されないため、defaultRules() を土台に含める
-		// 上流の QueryComplexity / QueryDepth は二股 DAG 文書でフラグメントを指数的に再展開するため、メモ化した自前ルールを使う
+		// 複雑度上限は非推奨のQueryComplexityルールではなくmaxQueryComplexity実行オプションで検証する（ルールとオプションの併用はInvariantViolationになるため、両方は登録しない）
 		$rules                                  = DocumentValidator::defaultRules();
-		$rules[ QueryComplexity::class ]        = new QueryComplexityLimitRule( Config::GRAPHQL_MAX_COMPLEXITY );
-		$rules[ QueryDepth::class ]             = new QueryDepthLimitRule( Config::GRAPHQL_MAX_QUERY_DEPTH );
+		$rules[ QueryDepth::class ]             = new QueryDepth( Config::GRAPHQL_MAX_QUERY_DEPTH );
 		$rules[ DisableIntrospection::class ]   = new DisableIntrospection( DisableIntrospection::ENABLED );
 		$rules[ MutationFieldLimitRule::class ] = new MutationFieldLimitRule( Config::GRAPHQL_MUTATION_FIELD_MAX_COUNT );
 		return $rules;

@@ -16,17 +16,17 @@ msgstr ""
 "X-Domain: baywall\n"
 
 #. Plugin Name of the plugin
-#: baywall.php src/Infrastructure/WordPress/I18n/I18nTextProvider.php:11
+#: baywall.php:3 src/Infrastructure/WordPress/I18n/I18nTextProvider.php:11
 msgid "baywall"
 msgstr "baywall"
 
 #. Description of the plugin
-#: baywall.php
+#: baywall.php:4
 msgid "You can set up a paywall for blockchain payments."
 msgstr "ブロックチェーン決済のペイウォールを設置できます。"
 
 #. Author of the plugin
-#: baywall.php
+#: baywall.php:8
 msgid "yamaneyuta"
 msgstr "yamaneyuta"
 
@@ -80,7 +80,9 @@ msgstr ""
 msgid ""
 "baywall: Changing the permalink settings improves the security of the "
 "cookies used by the baywall plugin."
-msgstr "baywall: パーマリンク設定を変更すると、baywall プラグインが使用する Cookie のセキュリティが向上します。"
+msgstr ""
+"baywall: パーマリンク設定を変更すると、baywall プラグインが使用する Cookie の"
+"セキュリティが向上します。"
 
 #: src/Presentation/Hooks/PluginRowMetaHook.php:68
 msgid ""

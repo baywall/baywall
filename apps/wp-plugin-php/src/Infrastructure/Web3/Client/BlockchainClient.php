@@ -5,6 +5,7 @@ namespace Baywall\Core\Infrastructure\Web3\Client;
 
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\Amount;
+use Baywall\Core\Domain\ValueObject\BlockHash;
 use Baywall\Core\Domain\ValueObject\BlockNumber;
 use Baywall\Core\Domain\ValueObject\BlockTag;
 use Baywall\Core\Domain\ValueObject\ChainId;
@@ -57,7 +58,9 @@ class BlockchainClient {
 				$block  = $this->rpc_client->request( 'eth_getBlockByNumber', array( $block_number, false ) );
 				$result = EthBlock::from(
 					BlockNumber::fromHex( Hex::from( $block->number ) ),
-					UnixTimestamp::from( Hex::from( $block->timestamp )->intValue() )
+					UnixTimestamp::from( Hex::from( $block->timestamp )->intValue() ),
+					BlockHash::from( $block->parentHash ),
+					BlockHash::from( $block->hash )
 				);
 			}
 		);

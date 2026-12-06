@@ -11,6 +11,8 @@ final class WpTableCoreName {
 	public const APP_CONTRACT = self::PREFIX . 'app_contract';
 	/** チェーンの情報を格納するテーブル */
 	public const CHAIN = self::PREFIX . 'chain';
+	/** reorg検知用のブロック情報を格納するテーブル */
+	public const CHAIN_BLOCK = self::PREFIX . 'chain_block';
 	/** クロール済みのブロックを格納するテーブル */
 	public const CRAWLED_BLOCK = self::PREFIX . 'crawled_block';
 	/** ERC-4361のNonceを格納するテーブル */

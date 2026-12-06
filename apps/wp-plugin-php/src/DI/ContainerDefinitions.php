@@ -43,6 +43,7 @@ use Baywall\Core\Application\Port\TransactionService;
 use Baywall\Core\Application\Port\TokenClientFactory;
 use Baywall\Core\Application\Port\UserAccessProvider;
 use Baywall\Core\Domain\Repository\AppContractRepository;
+use Baywall\Core\Domain\Repository\ChainBlockRepository;
 use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Repository\CrawledBlockRepository;
 use Baywall\Core\Domain\Repository\InvoiceRepository;
@@ -75,6 +76,7 @@ use Baywall\Core\Infrastructure\Util\NamespaceParser;
 use Baywall\Core\Infrastructure\Content\PaidContentAnalyzerImpl;
 use Baywall\Core\Infrastructure\WordPress\Database\Migration\MigrationLocator;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpAppContractRepository;
+use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpChainBlockRepository;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpChainRepository;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpCrawledBlockRepository;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpInvoiceRepository;
@@ -208,6 +210,7 @@ final class ContainerDefinitions {
 
 			// Repository
 			AppContractRepository::class                   => autowire( WpAppContractRepository::class ),
+			ChainBlockRepository::class                    => autowire( WpChainBlockRepository::class ),
 			CrawledBlockRepository::class                  => autowire( WpCrawledBlockRepository::class ),
 			ChainRepository::class                         => autowire( WpChainRepository::class ),
 			InvoiceRepository::class                       => autowire( WpInvoiceRepository::class ),

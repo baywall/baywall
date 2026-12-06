@@ -75,9 +75,9 @@
     "@baywall/wp-plugin-block": "workspace:*"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@wordpress/e2e-test-utils-playwright": "^3.3.0",
-    "@wordpress/env": "^12.2.0",
+    "@playwright/test": "^1.65.2",
+    "@wordpress/e2e-test-utils-playwright": "^3.4.0",
+    "@wordpress/env": "^12.3.0",
     "chokidar": "^6.0.0",
     "eslint": "catalog:",
     "ethers": "catalog:",
