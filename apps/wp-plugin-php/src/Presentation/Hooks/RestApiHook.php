@@ -230,7 +230,7 @@ class RestApiHook implements Hook {
 
 	/** リクエストボディからpostIdを抽出します */
 	private function extractPostId( \WP_REST_Request $request ): int {
-		$body = json_decode( $request->get_body(), true );
+		$body = json_decode( $request->get_body() ?? '', true );
 		if ( ! is_array( $body ) || ! array_key_exists( 'postId', $body ) ) {
 			throw new ValidationFailedException( '[EA4E29F2] postId is required in request body.' );
 		}

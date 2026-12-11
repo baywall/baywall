@@ -4,8 +4,9 @@ declare(strict_types=1);
 namespace Baywall\Core\Infrastructure\WordPress\Database\Repository;
 
 use Baywall\Core\Domain\Repository\CrawledBlockRepository;
-use Baywall\Core\Domain\ValueObject\BlockNumber;
+use Baywall\Core\Domain\ValueObject\BlockHash;
 use Baywall\Core\Domain\ValueObject\ChainId;
+use Baywall\Core\Domain\ValueObject\CrawledBlock;
 use Baywall\Core\Infrastructure\WordPress\Database\TableGateway\CrawledBlockTable;
 
 class WpCrawledBlockRepository implements CrawledBlockRepository {
@@ -14,12 +15,17 @@ class WpCrawledBlockRepository implements CrawledBlockRepository {
 	) {}
 
 	/** @inheritdoc */
-	public function get( ChainId $chain_id ): ?BlockNumber {
-		return $this->crawled_block_table->get( $chain_id );
+	public function getLatest( ChainId $chain_id ): ?CrawledBlock {
+		return $this->crawled_block_table->getLatest( $chain_id );
 	}
 
 	/** @inheritdoc */
-	public function save( ChainId $chain_id, BlockNumber $crawled_block_number ): void {
-		$this->crawled_block_table->save( $chain_id, $crawled_block_number );
+	public function saveCanonical( ChainId $chain_id, CrawledBlock $crawled_block ): void {
+		$this->crawled_block_table->saveCanonical( $chain_id, $crawled_block );
+	}
+
+	/** @inheritdoc */
+	public function markAsNonCanonical( ChainId $chain_id, BlockHash $block_hash ): void {
+		$this->crawled_block_table->markAsNonCanonical( $chain_id, $block_hash );
 	}
 }

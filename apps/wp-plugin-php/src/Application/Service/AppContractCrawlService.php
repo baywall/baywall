@@ -8,15 +8,18 @@ use Baywall\Core\Application\Logging\AppLogService;
 use Baywall\Core\Application\Port\AdminNotificationService;
 use Baywall\Core\Application\Port\AppContractClientFactory;
 use Baywall\Core\Application\Port\CrawlFailureNotificationMessageProvider;
+use Baywall\Core\Application\Port\ReorgRollbackExhaustedNotificationMessageProvider;
 use Baywall\Core\Domain\Entity\Chain;
 use Baywall\Core\Domain\Repository\ChainRepository;
-use Baywall\Core\Domain\Repository\CrawledBlockRepository;
 use Baywall\Core\Domain\Repository\ServerSignerRepository;
 use Baywall\Core\Application\Repository\UnlockPaywallTransferEventRepository;
 use Baywall\Core\Domain\Service\BlockchainService;
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\BlockHeight;
 use Baywall\Core\Domain\ValueObject\BlockNumber;
+use Baywall\Core\Domain\ValueObject\CrawledBlock;
+use Baywall\Core\Domain\ValueObject\EthBlock;
+use Baywall\Core\Domain\ValueObject\RpcUrl;
 use Baywall\Core\Domain\ValueObject\UnlockPaywallTransferEvent;
 
 class AppContractCrawlService {
@@ -29,13 +32,14 @@ class AppContractCrawlService {
 		private readonly LockRunner $lock_runner,
 		private readonly TransactionRunner $transaction_runner,
 		private readonly BlockchainService $blockchain_service,
-		private readonly CrawledBlockRepository $crawled_block_repository,
+		private readonly CrawledBlockService $crawled_block_service,
 		private readonly AppContractClientFactory $app_contract_client_factory,
 		private readonly ServerSignerRepository $server_signer_repository,
 		private readonly UnlockPaywallTransferEventRepository $unlock_paywall_transfer_event_repository,
 		private readonly ChainRepository $chain_repository,
 		private readonly AdminNotificationService $admin_notification_service,
-		private readonly CrawlFailureNotificationMessageProvider $crawl_failure_notification_message_provider
+		private readonly CrawlFailureNotificationMessageProvider $crawl_failure_notification_message_provider,
+		private readonly ReorgRollbackExhaustedNotificationMessageProvider $reorg_rollback_exhausted_notification_message_provider
 	) {}
 
 	/** Appコントラクトのログを取得します */
@@ -68,7 +72,11 @@ class AppContractCrawlService {
 
 			// chain テーブルに存在しないチェーンは呼び出し側で除外済み
 			try {
-				$crawl_end_block = $this->getCrawlEndBlockNumber( $chain );
+				$rpc_url = $chain->rpcUrl();
+				if ( null === $rpc_url ) {
+					throw new \InvalidArgumentException( "[6FAC89E4] Chain {$chain->id()} does not have a valid RPC URL." );
+				}
+				$crawl_end_block = $this->getCrawlEndBlockNumber( $chain, $rpc_url );
 			} catch ( \Throwable $e ) {
 				// 終了ブロックの取得に失敗したチェーンのみスキップし、クロール全体は続行する
 				$this->app_log_service->error( "[BBDF5CEF] Failed to get crawl end block number for chain id: {$chain->id()}" );
@@ -77,42 +85,90 @@ class AppContractCrawlService {
 				continue;
 			}
 
-			$this->crawlChain( $chain, $crawl_end_block, $server_signer_address );
+			try {
+				$this->crawlChain( $chain, $rpc_url, $crawl_end_block, $server_signer_address );
+			} catch ( \Throwable $e ) {
+				$this->app_log_service->error( "[1112B802] Failed to crawl chain for chain id: {$chain->id()}" );
+				$this->app_log_service->error( $e );
+				$this->handleCrawlFailure( $chain );
+				continue;
+			}
 		}
 	}
 
 	/** 1チェーンのクロールを終了ブロックまで繰り返します */
-	private function crawlChain( Chain $chain, BlockNumber $crawl_end_block, Address $server_signer_address ): void {
+	private function crawlChain( Chain $chain, RpcUrl $rpc_url, BlockNumber $crawl_end_block, Address $server_signer_address ): void {
+		// 1. クロール範囲を決める前に、保存済みの最新ブロックがチェーン上の同じ番号のブロックと同じハッシュを持つかを確認する
+		$latest_crawled_block = $this->crawled_block_service->getLatestCrawledBlock( $chain->id() );
+		if ( null === $latest_crawled_block ) {
+			// 初期化されていないチェーンはクロールしない
+			$this->app_log_service->warn( "[6CEB0942] Crawled block number is not initialized. Skipping crawl for chain id: {$chain->id()}" );
+			return;
+		}
+
 		while ( true ) {
-			// クロール済みブロック番号が未初期化のチェーンはクロール対象外
-			$crawled_block_number = $this->crawled_block_repository->get( $chain->id() );
-			if ( null === $crawled_block_number ) {
-				$this->app_log_service->warn( "[6CEB0942] Crawled block number is not initialized. Skipping crawl for chain id: {$chain->id()}" );
+			$chain_block = $this->blockchain_service->getBlockByNumber( $rpc_url, $latest_crawled_block->blockNumber() );
+			if ( null === $chain_block ) {
+				// null 応答は失敗として扱い、このチェーンのクロールを中断して連続失敗回数を加算する
+				$this->app_log_service->error( "[0633C490] Failed to get crawled block for rollback check. chainId: {$chain->id()}, blockNumber: {$latest_crawled_block->blockNumber()}" );
+				$this->handleCrawlFailure( $chain );
 				return;
 			}
 
-			// クロールの開始ブロック番号及び終了ブロック番号を計算
-			$from_block = $crawled_block_number->add( BlockHeight::from( 1 ) );
-			$to_block   = $from_block->add( BlockHeight::from( $chain->maxLogsRange()->value() - 1 ) );
-			if ( $to_block->compare( $crawl_end_block ) > 0 ) {
-				$to_block = $crawl_end_block; // オーバーランしないように調整
+			if ( $chain_block->hash()->equals( $latest_crawled_block->blockHash() ) ) {
+				break; // reorg なし: クロール開始ブロックを確定する
 			}
-			if ( $from_block->compare( $to_block ) > 0 ) {
-				$this->app_log_service->info( "[23FA101A] Crawl finished for chain id: {$chain->id()}. from block: {$from_block} is greater than to block: {$to_block}" );
+
+			// ハッシュが一致しなかったため、そのブロックをreorgにより旧チェーンから外れたものとして記録し、1つ前のcanonicalなブロックを確認する
+			$this->crawled_block_service->markAsNonCanonical( $chain->id(), $latest_crawled_block->blockHash() );
+			$latest_crawled_block = $this->crawled_block_service->getLatestCrawledBlock( $chain->id() );
+			if ( null === $latest_crawled_block ) {
+				// 巻き戻し先となるcanonicalなブロックが無くなったため、管理者へ通知する。
+				// 原因はreorgであるため、handleCrawlFailure() は呼び出さず（連続失敗回数は加算せず）、このチェーンのクロールだけを中断する
+				// TODO: トランザクションの履歴テーブルから最新のfinalizedブロックを取得して巻き戻し先に使うことを検討する
+				$this->app_log_service->error( "[296D7B45] Reorg rollback target exhausted. Stopping crawl for chain id: {$chain->id()}" );
+				$this->admin_notification_service->notify(
+					$this->reorg_rollback_exhausted_notification_message_provider->title(),
+					$this->reorg_rollback_exhausted_notification_message_provider->message( $chain->name(), $chain->id() )
+				);
+				return;
+			}
+		}
+
+		$from_block_number = $latest_crawled_block->blockNumber()->add( BlockHeight::from( 1 ) );
+
+		// 2. クロールループ
+		while ( true ) {
+			$to_block_number = $from_block_number->add( BlockHeight::from( $chain->maxLogsRange()->value() - 1 ) );
+			if ( $to_block_number->compare( $crawl_end_block ) > 0 ) {
+				$to_block_number = $crawl_end_block; // オーバーランしないように調整
+			}
+			if ( $from_block_number->compare( $to_block_number ) > 0 ) {
+				$this->app_log_service->info( "[23FA101A] Crawl finished for chain id: {$chain->id()}. from block: {$from_block_number} is greater than to block: {$to_block_number}" );
 				$this->resetConsecutiveFailuresIfNeeded( $chain );
 				return; // クロール対象のブロックがない場合は完了
 			}
 
-			$this->app_log_service->info( "[19189032] Crawl chain id: {$chain->id()}, from block: {$from_block}, to block: {$to_block}" );
+			$this->app_log_service->info( "[19189032] Crawl chain id: {$chain->id()}, from block: {$from_block_number}, to block: {$to_block_number}" );
 
-			$events = $this->fetchEvents( $chain, $from_block, $to_block, $server_signer_address );
+			// eth_getLogs() の前に、保存する終了ブロック（to）のハッシュと時刻を取得する
+			$to_block_info = $this->blockchain_service->getBlockByNumber( $rpc_url, $to_block_number );
+			if ( null === $to_block_info ) {
+				$this->app_log_service->error( "[F311D686] Failed to get to block for crawl. chainId: {$chain->id()}, toBlock: {$to_block_number}" );
+				$this->handleCrawlFailure( $chain );
+				return;
+			}
+
+			$events = $this->fetchEvents( $chain, $from_block_number, $to_block_number, $server_signer_address );
 			if ( null === $events ) {
 				return;
 			}
 
-			if ( ! $this->saveEvents( $chain, $events, $from_block, $to_block ) ) {
+			if ( ! $this->saveEvents( $chain, $events, $from_block_number, $to_block_number, $to_block_info ) ) {
 				return;
 			}
+
+			$from_block_number = $to_block_number->add( BlockHeight::from( 1 ) );
 		}
 	}
 
@@ -121,12 +177,12 @@ class AppContractCrawlService {
 	 *
 	 * @return null|UnlockPaywallTransferEvent[] 失敗時は null（失敗処理済み）
 	 */
-	private function fetchEvents( Chain $chain, BlockNumber $from_block, BlockNumber $to_block, Address $server_signer_address ): ?array {
+	private function fetchEvents( Chain $chain, BlockNumber $from_block_number, BlockNumber $to_block_number, Address $server_signer_address ): ?array {
 		try {
 			$client = $this->app_contract_client_factory->create( $chain->id() );
-			return $client->getUnlockPaywallTransferEvents( $from_block, $to_block, $server_signer_address );
+			return $client->getUnlockPaywallTransferEvents( $from_block_number, $to_block_number, $server_signer_address );
 		} catch ( \Throwable $e ) {
-			$this->app_log_service->error( "[7C06C04A] Failed to get logs for chain id: {$chain->id()}, from block: {$from_block}, to block: {$to_block}" );
+			$this->app_log_service->error( "[7C06C04A] Failed to get logs for chain id: {$chain->id()}, from block: {$from_block_number}, to block: {$to_block_number}" );
 			$this->app_log_service->error( $e );
 			$this->handleCrawlFailure( $chain );
 			return null;
@@ -136,26 +192,29 @@ class AppContractCrawlService {
 	/**
 	 * イベント情報をDBに保存します。
 	 *
+	 * イベントとクロール済みブロックの記録を同一トランザクションで保存します。
+	 *
 	 * @param UnlockPaywallTransferEvent[] $events
+	 * @param EthBlock                     $to_block_info 保存する to ブロックの取得結果
 	 * @return bool 成功時は true、失敗時は false （ログ出力のみで連続失敗回数は加算しない）
 	 */
-	private function saveEvents( Chain $chain, array $events, BlockNumber $from_block, BlockNumber $to_block ): bool {
+	private function saveEvents( Chain $chain, array $events, BlockNumber $from_block_number, BlockNumber $to_block_number, EthBlock $to_block_info ): bool {
 		try {
 			$this->transaction_runner->transactional(
-				function () use ( $chain, $events, $to_block ) {
-					// イベント情報をDBに保存
-					foreach ( $events as $event ) {
-						$this->unlock_paywall_transfer_event_repository->save( $chain->id(), $event );
-					}
-					// クロール済みブロック番号を更新
-					$this->crawled_block_repository->save( $chain->id(), $to_block );
+				function () use ( $chain, $events, $to_block_info ) {
+					// イベント情報をDBに保存（トランザクション単位で削除してから再登録）
+					$this->unlock_paywall_transfer_event_repository->saveAll( $chain->id(), $events );
+					// クロール済みブロックを保存
+					$this->crawled_block_service->saveCanonical(
+						$chain->id(),
+						CrawledBlock::from( $to_block_info->number(), $to_block_info->timestamp(), $to_block_info->hash() )
+					);
 				}
 			);
 			return true;
 		} catch ( \Throwable $e ) {
-			// transactional() がロールバック済みのため、ログINSERTが消失しない（ログINSERTもトランザクションに参加するため）
-			// DB書き込みエラーはログ出力のみ（連続失敗回数は加算しない）
-			$this->app_log_service->error( "[75DA6932] Failed to save events for chain id: {$chain->id()}, from block: {$from_block}, to block: {$to_block}" );
+			// DBへの保存に失敗した場合はログだけを出力する（handleCrawlFailure() は呼び出さない）
+			$this->app_log_service->error( "[75DA6932] Failed to save events for chain id: {$chain->id()}, from block: {$from_block_number}, to block: {$to_block_number}" );
 			$this->app_log_service->error( $e );
 			return false;
 		}
@@ -187,12 +246,7 @@ class AppContractCrawlService {
 	}
 
 	/** 販売履歴を取得する最終ブロック番号を取得します */
-	private function getCrawlEndBlockNumber( Chain $chain ): BlockNumber {
-		$rpc_url = $chain->rpcUrl();
-		if ( null === $rpc_url ) {
-			throw new \InvalidArgumentException( "[6FAC89E4] Chain {$chain->id()} does not have a valid RPC URL." );
-		}
-
+	private function getCrawlEndBlockNumber( Chain $chain, RpcUrl $rpc_url ): BlockNumber {
 		// 現時点での最新ブロック番号を取得
 		$latest_block_number = $this->blockchain_service->getBlockNumber( $rpc_url );
 		// 該当チェーンの待機ブロック数を取得

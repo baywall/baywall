@@ -13,7 +13,8 @@ use Baywall\Core\Domain\ValueObject\RpcUrl;
 
 /** ブロックチェーンのブロック・アカウント・ログ情報を取得するインターフェース */
 interface BlockchainService {
-	public function getBlockByNumber( RpcUrl $rpc_url, BlockNumber|BlockTag $block_number_or_tag ): EthBlock;
+	/** 対象ブロックが存在しない場合は `null` を返します */
+	public function getBlockByNumber( RpcUrl $rpc_url, BlockNumber|BlockTag $block_number_or_tag ): ?EthBlock;
 
 	public function getChainId( RpcUrl $rpc_url ): ChainId;
 

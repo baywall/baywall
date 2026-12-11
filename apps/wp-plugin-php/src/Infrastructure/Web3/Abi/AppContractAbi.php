@@ -175,6 +175,30 @@ class AppContractAbiData {
 						],
 						"stateMutability": "view",
 						"type": "function"
+					},
+					{
+						"inputs": [
+							{
+								"internalType": "string",
+								"name": "algorithm",
+								"type": "string"
+							},
+							{
+								"internalType": "bytes",
+								"name": "hash",
+								"type": "bytes"
+							}
+						],
+						"name": "isValidPluginHash",
+						"outputs": [
+							{
+								"internalType": "bool",
+								"name": "",
+								"type": "bool"
+							}
+						],
+						"stateMutability": "view",
+						"type": "function"
 					}
 				]
 			}

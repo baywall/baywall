@@ -155,7 +155,7 @@ class GraphQLHook implements Hook {
 	 * @throws ValidationFailedException ボディがJSONオブジェクトでない、queryが無い・文字列でない、variablesがJSONオブジェクトでない、operationNameが文字列でない場合
 	 */
 	private function extractGraphQlRequestParams( \WP_REST_Request $request ): array {
-		$input = json_decode( $request->get_body(), true );
+		$input = json_decode( $request->get_body() ?? '', true );
 		if ( ! is_array( $input ) || ! isset( $input['query'] ) || ! is_string( $input['query'] ) ) {
 			throw new ValidationFailedException( '[138C76E4] query is required in request body.' );
 		}

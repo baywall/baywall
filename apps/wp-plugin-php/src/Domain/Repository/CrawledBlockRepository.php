@@ -3,19 +3,23 @@ declare(strict_types=1);
 
 namespace Baywall\Core\Domain\Repository;
 
-use Baywall\Core\Domain\ValueObject\BlockNumber;
+use Baywall\Core\Domain\ValueObject\BlockHash;
 use Baywall\Core\Domain\ValueObject\ChainId;
+use Baywall\Core\Domain\ValueObject\CrawledBlock;
 
 interface CrawledBlockRepository {
 	/**
-	 * クロール済みブロック番号を取得します
+	 * 指定チェーンで最新のcanonicalなクロール済みブロックを取得します
 	 *
-	 * 未初期化（行が無い）場合は null を返します。初期化は invoice 発行時、更新はクロール時に行われます。
+	 * canonicalな行が無い（未初期化か、巻き戻しの結果すべての行がcanonicalでなくなった）場合は null を返します。
 	 *
-	 * @return BlockNumber|null
+	 * @return CrawledBlock|null
 	 */
-	public function get( ChainId $chain_id ): ?BlockNumber;
+	public function getLatest( ChainId $chain_id ): ?CrawledBlock;
 
-	/** クロール済みブロック番号を保存します */
-	public function save( ChainId $chain_id, BlockNumber $crawled_block_number ): void;
+	/** 同じハッシュの行を再保存すると is_canonical が 1 に戻ります。created_at は更新されません */
+	public function saveCanonical( ChainId $chain_id, CrawledBlock $crawled_block ): void;
+
+	/** 指定したブロックハッシュの行をcanonicalでないものとして記録します（reorgにより旧チェーンから外れたブロックです） */
+	public function markAsNonCanonical( ChainId $chain_id, BlockHash $block_hash ): void;
 }

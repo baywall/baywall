@@ -41,8 +41,8 @@ readonly class AppManifestData {
 			if ( ! is_array( $channel ) ) {
 				throw new \RuntimeException( "[C0E6B9D0] app-manifest.json channel '{$channel_name}' is missing or not an object." );
 			}
-			// 全フィールドが非空文字列であることを検証（sha256Urlはチェックサム検証の前提のため必須扱い）
-			foreach ( array( 'version', 'requiresWordPress', 'requiresPhp', 'url', 'sha256Url' ) as $field_name ) {
+			// 全フィールドが非空文字列であることを検証
+			foreach ( array( 'version', 'requiresWordPress', 'requiresPhp', 'url' ) as $field_name ) {
 				if ( ! isset( $channel[ $field_name ] ) || ! is_string( $channel[ $field_name ] ) ) {
 					throw new \RuntimeException( "[C0E6B9D0] app-manifest.json channel field '{$field_name}' is missing or not a string." );
 				}
@@ -65,8 +65,7 @@ readonly class AppManifestData {
 				$channel['requiresWordPress'],
 				$channel['requiresPhp'],
 				$requires_php_extensions,
-				$channel['url'],
-				$channel['sha256Url']
+				$channel['url']
 			);
 		}
 

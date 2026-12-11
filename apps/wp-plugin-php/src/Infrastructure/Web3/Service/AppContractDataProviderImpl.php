@@ -3,17 +3,17 @@ declare(strict_types=1);
 
 namespace Baywall\Core\Infrastructure\Web3\Service;
 
+use Baywall\Core\Application\Port\AppContractClientFactory;
 use Baywall\Core\Domain\Repository\ServerSignerRepository;
 use Baywall\Core\Domain\Service\AppContractDataProvider;
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\ChainId;
 use Baywall\Core\Domain\ValueObject\PaywallUnlockStatus;
 use Baywall\Core\Domain\ValueObject\PostId;
-use Baywall\Core\Infrastructure\Web3\Factory\AppContractClientFactoryImpl;
 
 class AppContractDataProviderImpl implements AppContractDataProvider {
 	public function __construct(
-		private readonly AppContractClientFactoryImpl $app_contract_client_factory,
+		private readonly AppContractClientFactory $app_contract_client_factory,
 		private readonly ServerSignerRepository $server_signer_repository
 	) {}
 

@@ -7,7 +7,7 @@ use Baywall\Core\Application\Port\AppContractClient;
 use Baywall\Core\Domain\Entity\AppContract;
 use Baywall\Core\Domain\Service\BlockchainService;
 use Baywall\Core\Infrastructure\Web3\Abi\AppContractAbi;
-use Baywall\Core\Infrastructure\Web3\ValueObject\GetPaywallStatusResult;
+use Baywall\Core\Domain\ValueObject\GetPaywallStatusResult;
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\BlockNumber;
 use Baywall\Core\Domain\ValueObject\UnlockPaywallTransferEvent;
@@ -64,6 +64,19 @@ class AppContractClientImpl implements AppContractClient {
 			$is_unlocked ? InvoiceId::fromHex( Hex::fromDecValue( $invoice_id ) ) : null,
 			$is_unlocked ? BlockNumber::fromHex( Hex::fromDecValue( $block_number ) ) : null
 		);
+	}
+
+	/** {@inheritdoc} */
+	public function isValidPluginHash( string $algorithm, Hex $hash ): bool {
+		$res = $this->eth_call_client->call(
+			$this->app_contract->address(),
+			$this->abi->get(),
+			'isValidPluginHash',
+			array( $algorithm, $hash->value() )
+		);
+
+		assert( is_bool( $res[0] ), '[AB12CD35]' );
+		return $res[0];
 	}
 
 	/**

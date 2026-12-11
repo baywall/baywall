@@ -6,7 +6,7 @@ namespace Baywall\Core\Application\ValueObject;
 /**
  * app-manifest.json の `wordPressPlugin.channels.{channel}` エントリを表す値オブジェクト。
  *
- * バージョン情報とダウンロード用URL、および中間者改ざん対策用のsha256ファイルURLを保持する。
+ * バージョン情報とダウンロード用URLを保持する。
  * 文字列フィールドはいずれも非空文字列が前提であり、空文字・型違いの場合は`\InvalidArgumentException`を送出する。
  * `requiresPhpExtensions`は非空文字列のリスト（空配列は追加要件なし）が前提で、連想配列・要素不正でも
  * `\InvalidArgumentException`を送出する。
@@ -20,22 +20,19 @@ readonly class PluginUpdateChannel {
 		string $requires_wordpress,
 		string $requires_php,
 		array $requires_php_extensions,
-		string $url,
-		string $sha256_url
+		string $url
 	) {
 		$this->assertNonEmptyString( $version, 'version', '[7C8A91DE]' );
 		$this->assertNonEmptyString( $requires_wordpress, 'requiresWordPress', '[0181D7C5]' );
 		$this->assertNonEmptyString( $requires_php, 'requiresPhp', '[B2B0E196]' );
 		$this->assertNonEmptyStringList( $requires_php_extensions, 'requiresPhpExtensions', '[05483F9C]' );
 		$this->assertNonEmptyString( $url, 'url', '[6273710F]' );
-		$this->assertNonEmptyString( $sha256_url, 'sha256Url', '[D8E64E7C]' );
 
 		$this->version                 = $version;
 		$this->requires_wordpress      = $requires_wordpress;
 		$this->requires_php            = $requires_php;
 		$this->requires_php_extensions = $requires_php_extensions;
 		$this->url                     = $url;
-		$this->sha256_url              = $sha256_url;
 	}
 
 	private readonly string $version;
@@ -44,7 +41,6 @@ readonly class PluginUpdateChannel {
 	/** @var string[] */
 	private readonly array $requires_php_extensions;
 	private readonly string $url;
-	private readonly string $sha256_url;
 
 	/** 更新先のプラグインバージョンを取得します。 */
 	public function version(): string {
@@ -73,11 +69,6 @@ readonly class PluginUpdateChannel {
 	/** 更新用zipファイルのダウンロードURLを取得します。 */
 	public function url(): string {
 		return $this->url;
-	}
-
-	/** 更新用zipファイルのsha256チェックサムファイルのURLを取得します。 */
-	public function sha256Url(): string {
-		return $this->sha256_url;
 	}
 
 	/**

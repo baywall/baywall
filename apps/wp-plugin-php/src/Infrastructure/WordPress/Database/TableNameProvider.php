@@ -66,11 +66,6 @@ class TableNameProvider {
 		return $this->prefix . WpTableCoreName::SELLER;
 	}
 
-	/** reorg検知用のブロック情報を記録するテーブル名 */
-	public function chainBlock(): string {
-		return $this->prefix . WpTableCoreName::CHAIN_BLOCK;
-	}
-
 	/** クロール済みのブロックを記録するテーブル名 */
 	public function crawledBlock(): string {
 		return $this->prefix . WpTableCoreName::CRAWLED_BLOCK;

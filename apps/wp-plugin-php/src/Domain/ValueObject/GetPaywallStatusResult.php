@@ -1,10 +1,7 @@
 <?php
 declare(strict_types=1);
 
-namespace Baywall\Core\Infrastructure\Web3\ValueObject;
-
-use Baywall\Core\Domain\ValueObject\BlockNumber;
-use Baywall\Core\Domain\ValueObject\InvoiceId;
+namespace Baywall\Core\Domain\ValueObject;
 
 readonly class GetPaywallStatusResult {
 	public function __construct(

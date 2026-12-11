@@ -36,7 +36,7 @@ class CrawlableChainsService {
 			if ( null === $this->app_contract_repository->get( $chain->id() ) ) {
 				continue;
 			}
-			if ( null === $this->crawled_block_repository->get( $chain->id() ) ) {
+			if ( null === $this->crawled_block_repository->getLatest( $chain->id() ) ) {
 				continue;
 			}
 

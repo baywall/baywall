@@ -3,24 +3,33 @@ declare(strict_types=1);
 
 namespace Baywall\Core\Infrastructure\WordPress\Plugin;
 
+use Baywall\Core\Application\Port\AppContractClientFactory;
 use Baywall\Core\Application\Service\EnsRpcUrlResolver;
 use Baywall\Core\Constant\Config;
+use Baywall\Core\Domain\ValueObject\ChainId;
+use Baywall\Core\Domain\ValueObject\Hex;
 use Baywall\Core\Infrastructure\WordPress\Service\WpAppManifestFetcher;
 
 /**
- * プラグイン更新用zipパッケージのsha256チェックサムを検証するクラス。
+ * プラグイン更新用zipパッケージのハッシュを検証するクラス。
  *
  * `upgrader_pre_download`フィルターにおいてコアのダウンロードを肩代わりし、
- * 展開前にsha256チェックサムを検証した上でローカルパスを返し、コアの展開処理に引き継ぐ。
+ * 展開前にzip の sha256 が App コントラクトに登録された値と一致するか検証した上で
+ * ローカルパスを返し、コアの展開処理に引き継ぐ。
  *
- * Fail-closed: 検証を継続できない状況（manifest取得失敗・URL不一致・チェックサム不一致など）では
- * `WP_Error`を返して更新自体を中止させる。
+ * Fail-closed: 検証を継続できない状況（manifest取得失敗・URL不一致・ハッシュ未登録・
+ * コントラクト呼び出し失敗など）では `WP_Error` を返して更新自体を中止させる。
  */
 class WpPluginPackageChecksumVerifier {
+
+	/** ハッシュアルゴリズム名（コントラクト登録キーと同一の表記を使う） */
+	private const HASH_ALGORITHM = 'sha256';
+
 	public function __construct(
 		private readonly WpAppManifestFetcher $manifest_fetcher,
 		private readonly WpPluginInfoProvider $plugin_info_provider,
-		private readonly EnsRpcUrlResolver $ens_rpc_url_resolver
+		private readonly EnsRpcUrlResolver $ens_rpc_url_resolver,
+		private readonly AppContractClientFactory $app_contract_client_factory
 	) {}
 
 	/**
@@ -57,12 +66,6 @@ class WpPluginPackageChecksumVerifier {
 			return new \WP_Error( 'baywall_checksum_verification_failed', "[4EFC8592] Package URL ({$package}) does not match app-manifest.json URL ({$channel->url()})." );
 		}
 
-		// sha256チェックサムファイルを取得
-		$expected_sha256 = $this->fetchExpectedSha256( $channel->sha256Url() );
-		if ( is_wp_error( $expected_sha256 ) ) {
-			return $expected_sha256;
-		}
-
 		// 更新用zipを一時ファイルへダウンロード（コアのダウンロードを肩代わり）
 		// `download_url`はwp-admin/includes/file.phpに定義されるが、cron(自動更新)経路では未読込の可能性があるため防御的にrequireする
 		if ( ! function_exists( 'download_url' ) ) {
@@ -74,15 +77,25 @@ class WpPluginPackageChecksumVerifier {
 			return new \WP_Error( 'baywall_package_download_failed', '[14CFFD45] Failed to download the update package. ' . $tmp_path->get_error_message(), $tmp_path->get_error_data() );
 		}
 
-		// ダウンロードしたzipのsha256ハッシュを算出して照合（hash_equalsでタイミング攻撃対策）
+		// ダウンロードしたzipのsha256ハッシュを算出してコントラクトと照合する。
+		// 以降の全失敗経路では一時ファイルを削除する（蓄積を防ぐ）。
 		$actual_sha256 = hash_file( 'sha256', $tmp_path );
 		if ( false === $actual_sha256 ) {
 			unlink( $tmp_path );
 			return new \WP_Error( 'baywall_checksum_mismatch', "[9C9CA25F] Failed to calculate sha256 hash of the downloaded package. ({$tmp_path})" );
 		}
-		if ( ! hash_equals( strtolower( $expected_sha256 ), strtolower( $actual_sha256 ) ) ) {
+
+		try {
+			$client   = $this->app_contract_client_factory->create( ChainId::from( 1 ) );
+			$is_valid = $client->isValidPluginHash( self::HASH_ALGORITHM, Hex::from( '0x' . strtolower( $actual_sha256 ) ) );
+		} catch ( \Throwable $e ) {
 			unlink( $tmp_path );
-			return new \WP_Error( 'baywall_checksum_mismatch', "[7BDBBEA2] Checksum verification failed. expected: {$expected_sha256}, actual: {$actual_sha256}" );
+			return new \WP_Error( 'baywall_checksum_verification_failed', '[C69EFB09] Failed to verify the package hash with the app contract: ' . $e->getMessage() );
+		}
+
+		if ( ! $is_valid ) {
+			unlink( $tmp_path );
+			return new \WP_Error( 'baywall_checksum_mismatch', "[644577E9] Package hash is not registered in the app contract. actual: {$actual_sha256}" );
 		}
 
 		// 検証済みの一時ファイルパスを返す。コアはこれをローカルパッケージとして展開し、展開後に自動削除する
@@ -94,41 +107,5 @@ class WpPluginPackageChecksumVerifier {
 	 */
 	private function pluginBaseName(): string {
 		return plugin_basename( $this->plugin_info_provider->mainFilePath() );
-	}
-
-	/**
-	 * sha256チェックサムファイルを取得・パースします。
-	 *
-	 * CDは`sha256sum "$ZIP" > "$ZIP.sha256"`形式（「<hex><空白類><ファイル名>」）を生成するため、
-	 * 先頭トークンのみを採用します。成功時は期待チェックサム(16進数64桁の文字列)、失敗時はWP_Error。
-	 *
-	 * @param string $sha256_url チェックサムファイルのURL
-	 */
-	private function fetchExpectedSha256( string $sha256_url ): string|\WP_Error {
-		$response = wp_remote_get(
-			$sha256_url,
-			array(
-				'timeout' => Config::APP_MANIFEST_REQUEST_TIMEOUT,
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return new \WP_Error( 'baywall_checksum_verification_failed', '[89EA2739] Failed to fetch the sha256 checksum file: ' . $response->get_error_message() );
-		}
-
-		$status_code = wp_remote_retrieve_response_code( $response );
-		if ( 200 !== $status_code ) {
-			return new \WP_Error( 'baywall_checksum_verification_failed', "[27F45E35] The sha256 checksum file returned HTTP status {$status_code}." );
-		}
-
-		// 先頭トークンがsha256の16進数であることを確認
-		$body      = trim( wp_remote_retrieve_body( $response ) );
-		$tokens    = preg_split( '/\s+/', $body );
-		$candidate = ( is_array( $tokens ) && isset( $tokens[0] ) ) ? $tokens[0] : '';
-		if ( 1 !== preg_match( '/^[a-f0-9]{64}$/i', $candidate ) ) {
-			return new \WP_Error( 'baywall_checksum_verification_failed', '[3A5D6F26] The sha256 checksum file body is not a valid sha256 hash.' );
-		}
-
-		return $candidate;
 	}
 }

@@ -43,8 +43,10 @@ class BlockchainClient {
 
 	/**
 	 * `eth_getBlockByNumber`を呼び出します。
+	 *
+	 * 対象ブロックがノードに存在しない場合、成功応答 `result: null` を受け取り `null` を返します（再試行しません）。
 	 */
-	public function ethGetBlockByNumber( BlockNumber|BlockTag $block_number_or_tag ): EthBlock {
+	public function ethGetBlockByNumber( BlockNumber|BlockTag $block_number_or_tag ): ?EthBlock {
 		if ( $block_number_or_tag instanceof BlockNumber ) {
 			$block_number = $block_number_or_tag->hex()->value();
 		} else {
@@ -55,16 +57,19 @@ class BlockchainClient {
 		$result = null;
 		$this->retryer->execute(
 			function () use ( $block_number, &$result ) {
-				$block  = $this->rpc_client->request( 'eth_getBlockByNumber', array( $block_number, false ) );
-				$result = EthBlock::from(
-					BlockNumber::fromHex( Hex::from( $block->number ) ),
-					UnixTimestamp::from( Hex::from( $block->timestamp )->intValue() ),
-					BlockHash::from( $block->parentHash ),
-					BlockHash::from( $block->hash )
-				);
+				$block = $this->rpc_client->request( 'eth_getBlockByNumber', array( $block_number, false ) );
+				if ( null === $block ) {
+					$result = null;
+				} else {
+					$result = EthBlock::from(
+						BlockNumber::fromHex( Hex::from( $block->number ) ),
+						UnixTimestamp::from( Hex::from( $block->timestamp )->intValue() ),
+						BlockHash::from( $block->parentHash ),
+						BlockHash::from( $block->hash )
+					);
+				}
 			}
 		);
-		assert( null !== $result, '[F6805A68] Result should not be null after retry.' );
 
 		return $result;
 	}

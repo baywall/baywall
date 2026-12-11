@@ -7,6 +7,10 @@ use Baywall\Core\Domain\ValueObject\ChainId;
 use Baywall\Core\Domain\ValueObject\UnlockPaywallTransferEvent;
 
 interface UnlockPaywallTransferEventRepository {
-	/** イベント情報を保存します */
-	public function save( ChainId $chain_id, UnlockPaywallTransferEvent $event ): void;
+	/**
+	 * イベント情報をトランザクション単位で削除してから再登録します。
+	 *
+	 * @param UnlockPaywallTransferEvent[] $events
+	 */
+	public function saveAll( ChainId $chain_id, array $events ): void;
 }

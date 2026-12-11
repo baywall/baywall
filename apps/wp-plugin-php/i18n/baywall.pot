@@ -55,6 +55,19 @@ msgid ""
 "Please update the RPC URL for this chain."
 msgstr ""
 
+#: src/Infrastructure/WordPress/Service/WpReorgRollbackExhaustedNotificationMessageProvider.php:12
+msgid "baywall: Failed to recover from a reorg"
+msgstr ""
+
+#. translators: 1: chain name, 2: chain ID, 3: site URL
+#: src/Infrastructure/WordPress/Service/WpReorgRollbackExhaustedNotificationMessageProvider.php:19
+#, php-format
+msgid ""
+"Site: %3$s\n"
+"A reorg was detected on \"%1$s\" (Chain ID: %2$d), but no earlier block was found to roll back to. Some purchases on this chain may have been missed.\n"
+"Please check the impact and ask your maintainer to restore the service."
+msgstr ""
+
 #: src/Infrastructure/WordPress/Service/WpSellerWalletChangeNotificationMessageProvider.php:11
 msgid "baywall: Seller wallet address changed"
 msgstr ""

@@ -18,6 +18,11 @@ class WordPressPropertyProvider implements HomeUrlProvider {
 		return get_home_url();
 	}
 
+	/** 管理画面URLを取得します。 */
+	public function adminUrl(): string {
+		return admin_url();
+	}
+
 	/** REST APIのルートURLを取得します。 */
 	public function apiRootUrl(): string {
 		return get_rest_url();

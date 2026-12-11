@@ -28,6 +28,12 @@ class UnlockPaywallTransferEventTable {
 		$this->table_name = $table_name_provider->unlockPaywallTransferEvent();
 	}
 
+	/**
+	 * イベント行を1件挿入します。
+	 *
+	 * `ON DUPLICATE KEY UPDATE` は `log_index` が変わった場合に旧行が残るため使わない。
+	 * トランザクション単位の削除＋再登録は `UnlockPaywallTransferEventRepository#saveAll()` 側で行う。
+	 */
 	public function save( InvoiceId $invoice_id, PostId $post_id, ChainId $chain_id, TransactionHash $transaction_hash, int $log_index, Address $from, Address $to, Address $token_address, Amount $amount, UnlockPaywallTransferType $transfer_type ): void {
 		// 数量に小数点が含まれることはない
 		assert( $amount->decimals()->equals( Decimals::from( 0 ) ), '[F48CCCE8] Amount must be an integer.' );
@@ -50,5 +56,20 @@ class UnlockPaywallTransferEventTable {
 			array( '%s', '%d', '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%d', '%d' )
 		);
 		assert( $result === 1, "[1C8FE9F7] Failed to save unlock paywall transfer event. {$result}" );
+	}
+
+	/**
+	 * 指定トランザクションのイベント行をすべて削除します
+	 *
+	 * 削除対象は `(chain_id, transaction_hash)` に一致する行のみ。0行削除は正常系（初回保存）。
+	 */
+	public function deleteByTransactionHash( ChainId $chain_id, TransactionHash $transaction_hash ): void {
+		$this->wpdb->delete(
+			$this->table_name,
+			array(
+				'chain_id'         => $chain_id->value(),
+				'transaction_hash' => $transaction_hash->value(),
+			)
+		);
 	}
 }

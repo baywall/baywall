@@ -12,6 +12,7 @@ use Baywall\Core\Application\Port\AccessTokenCookieProvider;
 use Baywall\Core\Application\Port\AdminNotificationService;
 use Baywall\Core\Application\Port\AppContractClientFactory;
 use Baywall\Core\Application\Port\CrawlFailureNotificationMessageProvider;
+use Baywall\Core\Application\Port\ReorgRollbackExhaustedNotificationMessageProvider;
 use Baywall\Core\Application\Repository\Erc4361NonceRepository;
 use Baywall\Core\Application\Repository\InstalledPluginVersionRepository;
 use Baywall\Core\Application\Repository\JwtSecretKeyRepository;
@@ -43,7 +44,6 @@ use Baywall\Core\Application\Port\TransactionService;
 use Baywall\Core\Application\Port\TokenClientFactory;
 use Baywall\Core\Application\Port\UserAccessProvider;
 use Baywall\Core\Domain\Repository\AppContractRepository;
-use Baywall\Core\Domain\Repository\ChainBlockRepository;
 use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Repository\CrawledBlockRepository;
 use Baywall\Core\Domain\Repository\InvoiceRepository;
@@ -76,7 +76,6 @@ use Baywall\Core\Infrastructure\Util\NamespaceParser;
 use Baywall\Core\Infrastructure\Content\PaidContentAnalyzerImpl;
 use Baywall\Core\Infrastructure\WordPress\Database\Migration\MigrationLocator;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpAppContractRepository;
-use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpChainBlockRepository;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpChainRepository;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpCrawledBlockRepository;
 use Baywall\Core\Infrastructure\WordPress\Database\Repository\WpInvoiceRepository;
@@ -131,6 +130,7 @@ use Baywall\Core\Infrastructure\WordPress\Service\WpAdminNotificationService;
 use Baywall\Core\Infrastructure\WordPress\Service\WpAppManifestFetcher;
 use Baywall\Core\Infrastructure\WordPress\Service\WpCachedAppManifestFetchService;
 use Baywall\Core\Infrastructure\WordPress\Service\WpCrawlFailureNotificationMessageProvider;
+use Baywall\Core\Infrastructure\WordPress\Service\WpReorgRollbackExhaustedNotificationMessageProvider;
 use Baywall\Core\Infrastructure\WordPress\Service\WpSellerWalletChangeNotificationMessageProvider;
 use Baywall\Core\Infrastructure\WordPress\Auth\WpErc4361NonceGenerator;
 use Baywall\Core\Infrastructure\WordPress\Auth\WpErc4361PropertyProvider;
@@ -210,7 +210,6 @@ final class ContainerDefinitions {
 
 			// Repository
 			AppContractRepository::class                   => autowire( WpAppContractRepository::class ),
-			ChainBlockRepository::class                    => autowire( WpChainBlockRepository::class ),
 			CrawledBlockRepository::class                  => autowire( WpCrawledBlockRepository::class ),
 			ChainRepository::class                         => autowire( WpChainRepository::class ),
 			InvoiceRepository::class                       => autowire( WpInvoiceRepository::class ),
@@ -231,6 +230,7 @@ final class ContainerDefinitions {
 			LogRepository::class                           => autowire( WpLogRepository::class ),
 			UnlockPaywallTransferEventRepository::class    => autowire( WpUnlockPaywallTransferEventRepository::class ),
 			InstalledPluginVersionRepository::class        => autowire( WpInstalledPluginVersionRepository::class ),
+			ReorgRollbackExhaustedNotificationMessageProvider::class => autowire( WpReorgRollbackExhaustedNotificationMessageProvider::class ),
 
 			// Service
 			Clock::class                                   => autowire( SystemClock::class ),

@@ -19,7 +19,7 @@ class BlockchainServiceImpl implements BlockchainService {
 	public function __construct( private readonly ?RpcTransport $rpc_transport = null ) {}
 
 	/** @inheritdoc */
-	public function getBlockByNumber( RpcUrl $rpc_url, BlockNumber|BlockTag $block_number_or_tag ): EthBlock {
+	public function getBlockByNumber( RpcUrl $rpc_url, BlockNumber|BlockTag $block_number_or_tag ): ?EthBlock {
 		return $this->client( $rpc_url )->ethGetBlockByNumber( $block_number_or_tag );
 	}
 

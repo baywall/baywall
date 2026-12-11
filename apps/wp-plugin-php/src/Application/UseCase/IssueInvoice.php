@@ -7,9 +7,9 @@ use Baywall\Core\Application\Logging\AppLogService;
 use Baywall\Core\Application\Port\InvoiceTokenCookieProvider;
 use Baywall\Core\Application\Port\Clock;
 use Baywall\Core\Application\Port\CookieWriter;
+use Baywall\Core\Application\Service\CrawledBlockService;
 use Baywall\Core\Application\Service\TransactionRunner;
 use Baywall\Core\Application\Service\UserAccessChecker;
-use Baywall\Core\Application\UseCase\InitCrawledBlockNumber;
 use Baywall\Core\Domain\Exception\ValidationFailedException;
 use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Repository\PostRepository;
@@ -34,7 +34,7 @@ class IssueInvoice {
 		private readonly ChainRepository $chain_repository,
 		private readonly PayableTokenService $payable_token_service,
 		private readonly ServerSignerService $server_signer_service,
-		private readonly InitCrawledBlockNumber $init_crawled_block_number,
+		private readonly CrawledBlockService $crawled_block_service,
 		private readonly InvoiceTokenService $invoice_token_service,
 		private readonly InvoiceTokenCookieProvider $invoice_token_cookie_provider,
 		private readonly CookieWriter $cookie_writer,
@@ -92,8 +92,8 @@ class IssueInvoice {
 				// メッセージに対して署名
 				$signature = $this->server_signer_service->signMessageBytes( $signing_message_bytes );
 
-				// クロール済みブロック番号を初期化
-				$this->init_crawled_block_number->handle( $payment_token->chainId()->value() );
+				// クロール済みブロックを初期化
+				$this->crawled_block_service->initialize( $payment_token->chainId() );
 
 				// 請求書トークンを発行し、Cookieに保存
 				$invoice_token = $this->invoice_token_service->issue( $invoice->id() );

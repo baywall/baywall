@@ -17,6 +17,9 @@ enum ExceptionCategory {
 	case PERMISSION_DENIED;
 	case INTERNAL_ERROR;
 
+	/**
+	 * @return int<100,599>
+	 */
 	public function httpStatus(): int {
 		return match ( $this ) {
 			self::VALIDATION_FAILED => HttpStatus::BAD_REQUEST,
