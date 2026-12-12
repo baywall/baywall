@@ -7,8 +7,11 @@ use Baywall\Core\Infrastructure\Retry\Retryer;
 use Baywall\Core\Constant\Config;
 
 class BlockchainRetryer {
-	public function __construct() {
-		$this->intervals_ms = Config::BLOCKCHAIN_REQUEST_RETRY_INTERVALS_MS;
+	/**
+	 * @param int[] $intervals_ms
+	 */
+	public function __construct( array $intervals_ms = Config::BLOCKCHAIN_REQUEST_RETRY_INTERVALS_MS ) {
+		$this->intervals_ms = $intervals_ms;
 	}
 
 	/** @var int[] */

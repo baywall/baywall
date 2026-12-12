@@ -6,6 +6,7 @@ namespace Baywall\Core\Infrastructure\Web3\Client;
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\RpcUrl;
 use Baywall\Core\Infrastructure\Web3\Abi\AbiCodec;
+use Baywall\Core\Constant\Config;
 use Baywall\Core\Infrastructure\Web3\BlockchainRetryer;
 
 /**
@@ -16,8 +17,11 @@ use Baywall\Core\Infrastructure\Web3\BlockchainRetryer;
  * リトライは `BlockchainRetryer`（旧 `RetryContract::call` と同一設定）で行う。
  */
 class EthCallClient {
-	public function __construct( RpcUrl $rpc_url, ?RpcTransport $transport = null ) {
-		$this->retryer    = new BlockchainRetryer();
+	/**
+	 * @param int[] $retry_intervals_ms
+	 */
+	public function __construct( RpcUrl $rpc_url, ?RpcTransport $transport = null, array $retry_intervals_ms = Config::BLOCKCHAIN_REQUEST_RETRY_INTERVALS_MS ) {
+		$this->retryer    = new BlockchainRetryer( $retry_intervals_ms );
 		$this->rpc_client = new RpcClient( $rpc_url, $transport );
 	}
 

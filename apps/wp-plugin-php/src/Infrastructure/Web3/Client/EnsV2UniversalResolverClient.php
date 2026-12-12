@@ -5,6 +5,7 @@ namespace Baywall\Core\Infrastructure\Web3\Client;
 
 use Baywall\Core\Domain\ValueObject\Address;
 use Baywall\Core\Domain\ValueObject\RpcUrl;
+use Baywall\Core\Constant\Config;
 use Baywall\Core\Infrastructure\Web3\Abi\AbiCodec;
 use Baywall\Core\Infrastructure\Web3\Exception\ResolverNotFoundException;
 use Baywall\Core\Infrastructure\Web3\Exception\RpcErrorException;
@@ -28,8 +29,11 @@ class EnsV2UniversalResolverClient {
 
 	private readonly EthCallClient $client;
 
-	public function __construct( RpcUrl $rpc_url, ?RpcTransport $transport = null ) {
-		$this->client = new EthCallClient( $rpc_url, $transport );
+	/**
+	 * @param int[] $retry_intervals_ms
+	 */
+	public function __construct( RpcUrl $rpc_url, ?RpcTransport $transport = null, array $retry_intervals_ms = Config::BLOCKCHAIN_REQUEST_RETRY_INTERVALS_MS ) {
+		$this->client = new EthCallClient( $rpc_url, $transport, $retry_intervals_ms );
 	}
 
 	/**
