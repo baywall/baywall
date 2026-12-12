@@ -3,10 +3,10 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "prebuild": "graphql-codegen",
     "build": "run-s build:*",
     "build:i18n": "run-s i18n",
     "build:js": "wp-scripts build",
+    "codegen": "graphql-codegen",
     "check": "run-p check:*",
     "check:cycles": "madge --circular --extensions ts,tsx src",
     "check:deps": "depcruise src",
@@ -33,7 +33,7 @@
     "test": "bash ../../scripts/npm-scripts/test-jest.sh",
     "storybook": "storybook dev -p 6006",
     "update:package": "npx npm-check-updates -u --target minor",
-    "prewatch": "run-s prebuild",
+    "prewatch": "run-s codegen",
     "watch": "run-p watch:*",
     "watch:block": "wp-scripts start",
     "watch:graphql": "graphql-codegen --watch"
