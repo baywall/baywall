@@ -81,6 +81,40 @@ class CrawledBlockTable {
 		$this->wpdb->query( $sql );
 	}
 
+	/**
+	 * チェーンごとに保持上限を超えた古い行を削除します（直前保存行は必ず保持集合に含めます）
+	 *
+	 * @param BlockHash $just_saved_block_hash 冒頭で保存処理が直前に保存したばかりのブロックのハッシュ。保持上限削除の対象から除外し、必ず保持集合に残します
+	 * @param int       $retention_limit       チェーンごとの最大保持件数。直前保存行を除く保持件数はこの値から 1 を引いた件数となります
+	 */
+	public function deleteExcessRecords( ChainId $chain_id, BlockHash $just_saved_block_hash, int $retention_limit ): void {
+		$keep_limit = $retention_limit - 1;
+		$delete_sql = <<<SQL
+			DELETE FROM `{$this->table_name}`
+			WHERE `chain_id` = :chain_id
+				AND `block_hash` != :just_saved_block_hash
+				AND `block_hash` NOT IN (
+					SELECT `block_hash` FROM (
+						SELECT `block_hash`
+						FROM `{$this->table_name}`
+						WHERE `chain_id` = :chain_id
+							AND `block_hash` != :just_saved_block_hash
+						ORDER BY `block_number` DESC, `is_canonical` DESC, `created_at` DESC, `block_hash` DESC
+						LIMIT :keep_limit
+					) AS `keep_rows`
+				)
+		SQL;
+		$delete_sql = $this->wpdb->named_prepare(
+			$delete_sql,
+			array(
+				':chain_id'              => $chain_id->value(),
+				':just_saved_block_hash' => $just_saved_block_hash->value(),
+				':keep_limit'            => $keep_limit,
+			)
+		);
+		$this->wpdb->query( $delete_sql );
+	}
+
 	/** 指定したブロックハッシュの行をcanonicalでないものとして記録します（reorgにより旧チェーンから外れたブロックです） */
 	public function markAsNonCanonical( ChainId $chain_id, BlockHash $block_hash ): void {
 		$now = $this->clock->now()->value();

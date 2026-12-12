@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Baywall\Core\Application\Service;
 
 use Baywall\Core\Application\Logging\AppLogService;
+use Baywall\Core\Constant\Config;
 use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Repository\CrawledBlockRepository;
 use Baywall\Core\Domain\Service\BlockchainService;
@@ -58,7 +59,7 @@ class CrawledBlockService {
 			$finalized_block->timestamp(),
 			$finalized_block->hash()
 		);
-		$this->crawled_block_repository->saveCanonical( $chain_id, $crawled_block );
+		$this->saveCanonical( $chain_id, $crawled_block );
 
 		// IssueInvoice のトランザクション内で呼ばれるため、ロールバックされるとこのログも残らない
 		$this->app_log_service->info( "[93C348BA] Crawled block number initialized. chainId: {$chain_id}, blockNumber: {$crawled_block->blockNumber()}" );
@@ -75,6 +76,6 @@ class CrawledBlockService {
 	}
 
 	public function saveCanonical( ChainId $chain_id, CrawledBlock $crawled_block ): void {
-		$this->crawled_block_repository->saveCanonical( $chain_id, $crawled_block );
+		$this->crawled_block_repository->saveCanonical( $chain_id, $crawled_block, Config::CRAWLED_BLOCK_RETENTION_LIMIT );
 	}
 }

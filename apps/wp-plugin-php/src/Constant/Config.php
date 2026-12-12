@@ -53,6 +53,9 @@ final class Config {
 	/** ログデータの保持期間(秒) */
 	public const LOG_DATA_EXPIRATION = 60 * 60 * 24 * 7; // 7日
 
+	/** crawled_block のチェーンごとの最大保持件数（canonical / non-canonical を含めた行数の上限） */
+	public const CRAWLED_BLOCK_RETENTION_LIMIT = 300;
+
 	/** ERC-4361 nonceの認証上の有効期間(秒) */
 	public const ERC4361_NONCE_AUTH_EXPIRATION = 60 * 5; // 5分
 
@@ -86,6 +89,14 @@ final class Config {
 	 * ブロックにトランザクションが取り込まれた時点で1とカウントする
 	 */
 	public const MIN_CONFIRMATIONS = 1; // 【変更不可】
+
+	/**
+	 * 最大のブロック待機数（confirmations の上限）
+	 *
+	 * confirmations が保持上限（CRAWLED_BLOCK_RETENTION_LIMIT）を超えると、深い reorg 時に巻き戻し先が保持範囲から外れるため、上限を保持上限に連動させる。
+	 * TypeScript 側の対応: apps/frontend-admin/src/constant/Config.ts の Config.MAX_CONFIRMATIONS
+	 */
+	public const MAX_CONFIRMATIONS = self::CRAWLED_BLOCK_RETENTION_LIMIT;
 
 	// 以下のスレッドに以下の制限があるとの記述あり
 	// https://github.com/bnb-chain/bsc/issues/113

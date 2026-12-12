@@ -4,15 +4,18 @@ declare(strict_types=1);
 namespace Baywall\Core\Application\UseCase;
 
 use Baywall\Core\Application\Exception\ChainIdMismatchException;
+use Baywall\Core\Application\Exception\FinalizedBlockUnavailableException;
 use Baywall\Core\Application\Logging\AuditLogService;
 use Baywall\Core\Application\Service\TransactionRunner;
 use Baywall\Core\Application\Service\UserAccessChecker;
 use Baywall\Core\Domain\Repository\ChainRepository;
 use Baywall\Core\Domain\Service\BlockchainService;
+use Baywall\Core\Domain\ValueObject\BlockTag;
 use Baywall\Core\Domain\ValueObject\ChainId;
 use Baywall\Core\Domain\ValueObject\Confirmations;
 use Baywall\Core\Domain\ValueObject\MaxLogsRange;
 use Baywall\Core\Domain\ValueObject\RpcUrl;
+use Baywall\Core\Constant\Config;
 
 class SaveChain {
 	public function __construct(
@@ -27,6 +30,10 @@ class SaveChain {
 	public function handle( ChainId $chain_id, ?RpcUrl $rpc_url, Confirmations $confirmations, MaxLogsRange $max_logs_range ): bool {
 		$this->user_access_checker->checkHasAdminRole(); // 管理者権限が必要
 
+		if ( $confirmations->value() > Config::MAX_CONFIRMATIONS ) {
+			throw new \InvalidArgumentException( "[3AB80342] Confirmations exceeds the maximum. confirmations: {$confirmations}, max: " . Config::MAX_CONFIRMATIONS );
+		}
+
 		$result = $this->transaction_runner->transactional(
 			function () use ( $chain_id, $rpc_url, $confirmations, $max_logs_range ) {
 
@@ -39,6 +46,7 @@ class SaveChain {
 				// RPC URLが別の値になった場合はそのURLが登録しようとしているチェーンIDと一致するかどうかを確認
 				if ( $rpc_url !== null && ( $chain->rpcUrl() === null || ! $rpc_url->equals( $chain->rpcUrl() ) ) ) {
 					$this->checkChainId( $rpc_url, $chain_id );
+					$this->checkFinalizedBlock( $rpc_url, $chain_id );
 				}
 
 				// チェーン情報を更新
@@ -76,6 +84,21 @@ class SaveChain {
 
 		if ( ! $expected_chain_id->equals( $actual_chain_id ) ) {
 			throw new ChainIdMismatchException( "[45BC2FC0] Expected: {$expected_chain_id}, Actual: {$actual_chain_id}" );
+		}
+	}
+
+	/**
+	 * RPC URLから finalized ブロックを取得できるか確認します。
+	 * 取得できない（null の）場合は例外をスローします。
+	 *
+	 * @param RpcUrl  $rpc_url
+	 * @param ChainId $chain_id
+	 * @throws FinalizedBlockUnavailableException
+	 */
+	private function checkFinalizedBlock( RpcUrl $rpc_url, ChainId $chain_id ): void {
+		$finalized_block = $this->blockchain_service->getBlockByNumber( $rpc_url, BlockTag::finalized() );
+		if ( null === $finalized_block ) {
+			throw new FinalizedBlockUnavailableException( "[D13FA26B] Failed to get finalized block. chainId: {$chain_id}" );
 		}
 	}
 }

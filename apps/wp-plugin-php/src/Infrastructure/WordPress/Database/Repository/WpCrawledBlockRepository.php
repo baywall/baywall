@@ -20,8 +20,9 @@ class WpCrawledBlockRepository implements CrawledBlockRepository {
 	}
 
 	/** @inheritdoc */
-	public function saveCanonical( ChainId $chain_id, CrawledBlock $crawled_block ): void {
+	public function saveCanonical( ChainId $chain_id, CrawledBlock $crawled_block, int $retention_limit ): void {
 		$this->crawled_block_table->saveCanonical( $chain_id, $crawled_block );
+		$this->crawled_block_table->deleteExcessRecords( $chain_id, $crawled_block->blockHash(), $retention_limit );
 	}
 
 	/** @inheritdoc */
