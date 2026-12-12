@@ -14,7 +14,7 @@ use Baywall\Core\Domain\Exception\AuthenticationFailedException;
 use Baywall\Core\Domain\Exception\PaymentNotCompletedException;
 use Baywall\Core\Domain\Service\CookieNameProvider;
 use Baywall\Core\Infrastructure\WordPress\Service\WpExceptionConverter;
-use Baywall\Core\Infrastructure\WordPress\Auth\WpNonceService;
+use Baywall\Core\Presentation\Hooks\Service\RestPermissionGuard;
 use Throwable;
 use WP_REST_Response;
 
@@ -24,7 +24,7 @@ use WP_REST_Response;
 class RestApiHook implements Hook {
 	/**
 	 * @param \Closure(): AppLogService                  $app_log_service
-	 * @param \Closure(): WpNonceService                 $nonce_service
+	 * @param \Closure(): RestPermissionGuard            $permission_guard
 	 * @param \Closure(): WpExceptionConverter           $exception_converter
 	 * @param \Closure(): CookieNameProvider             $cookie_name_provider
 	 * @param \Closure(): RefreshAccessToken             $refresh_access_token
@@ -34,7 +34,7 @@ class RestApiHook implements Hook {
 	 */
 	public function __construct(
 		private readonly \Closure $app_log_service,
-		private readonly \Closure $nonce_service,
+		private readonly \Closure $permission_guard,
 		private readonly \Closure $exception_converter,
 		private readonly \Closure $cookie_name_provider,
 		private readonly \Closure $refresh_access_token,
@@ -109,17 +109,7 @@ class RestApiHook implements Hook {
 	 * @return true|\WP_Error
 	 */
 	private function permissionCallback( \WP_REST_Request $request ): true|\WP_Error {
-		$app_log_service     = ( $this->app_log_service )();
-		$nonce_service       = ( $this->nonce_service )();
-		$exception_converter = ( $this->exception_converter )();
-
-		try {
-			$nonce_service->checkRequestHeader( $request );
-			return true;
-		} catch ( \Throwable $e ) {
-			$app_log_service->debug( $e );
-			return $exception_converter->toWpError( $e );
-		}
+		return ( $this->permission_guard )()->permissionCallback( $request );
 	}
 
 	/** @return WP_REST_Response */

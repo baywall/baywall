@@ -47,7 +47,6 @@ use Baywall\Core\Infrastructure\WordPress\Content\GutenbergService;
 use Baywall\Core\Infrastructure\WordPress\Content\HandleNameProvider;
 use Baywall\Core\Infrastructure\WordPress\Content\RestPropertyProvider;
 use Baywall\Core\Infrastructure\WordPress\Content\SlugProvider;
-use Baywall\Core\Infrastructure\WordPress\Auth\WpNonceService;
 use Baywall\Core\Infrastructure\WordPress\I18n\I18nTextProvider;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginAssetUrlProvider;
 use Baywall\Core\Infrastructure\WordPress\Plugin\WpPluginInfoProvider;
@@ -74,6 +73,7 @@ use Baywall\Core\Presentation\Hooks\PluginMigrationHook;
 use Baywall\Core\Presentation\Hooks\PostEditHook;
 use Baywall\Core\Presentation\Hooks\RestApiHook;
 use Baywall\Core\Presentation\Hooks\Service\CurrentPaywalledPostResolver;
+use Baywall\Core\Presentation\Hooks\Service\RestPermissionGuard;
 use Baywall\Core\Presentation\Hooks\Service\PhpVarExporter;
 use Baywall\Core\Presentation\Hooks\ViewPageHook;
 use DI\ContainerBuilder;
@@ -112,7 +112,7 @@ $main = function () {
 	$graphql_hook = new GraphQLHook(
 		fn() => $container->get( RestPropertyProvider::class ),
 		fn() => $container->get( AppLogService::class ),
-		fn() => $container->get( WpNonceService::class ),
+		fn() => $container->get( RestPermissionGuard::class ),
 		fn() => $container->get( WpExceptionConverter::class ),
 		fn() => $container->get( PluginSchemaProvider::class ),
 		fn() => $container->get( RootValue::class ),
@@ -122,7 +122,7 @@ $main = function () {
 	// REST APIの登録(GraphQL以外)
 	$rest_api_hook = new RestApiHook(
 		fn() => $container->get( AppLogService::class ),
-		fn() => $container->get( WpNonceService::class ),
+		fn() => $container->get( RestPermissionGuard::class ),
 		fn() => $container->get( WpExceptionConverter::class ),
 		fn() => $container->get( CookieNameProvider::class ),
 		fn() => $container->get( RefreshAccessToken::class ),

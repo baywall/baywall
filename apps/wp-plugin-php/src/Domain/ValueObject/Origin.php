@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Baywall\Core\Domain\ValueObject;
 
 use Baywall\Core\Domain\ValueObject\Interfaces\ValueObject;
+use Baywall\Core\Lib\Idn\IdnHostNormalizer;
 
 /**
  * URL の origin（scheme・host・port）を表すクラス
@@ -107,22 +108,6 @@ final readonly class Origin implements ValueObject {
 	 *   - ブラウザのヘッダとサーバー内データを一致させるため
 	 */
 	private static function normalizeHost( string $host ): ?string {
-		$host = strtolower( $host );
-		// IPv6 リテラルは parse_url() が括弧付きで返すため変換しない
-		if ( str_starts_with( $host, '[' ) ) {
-			return $host;
-		}
-		if ( false !== filter_var( $host, FILTER_VALIDATE_IP ) ) {
-			return $host;
-		}
-		if ( ! function_exists( 'idn_to_ascii' ) ) {
-			// ext-intl が無い環境では従来どおり小文字化のみで比較する
-			return $host;
-		}
-		$ascii = idn_to_ascii( $host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46 );
-		if ( false === $ascii ) {
-			return null;
-		}
-		return strtolower( $ascii );
+		return IdnHostNormalizer::normalize( $host );
 	}
 }
